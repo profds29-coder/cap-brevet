@@ -1093,7 +1093,10 @@
     q.sig = gen.id + ':' + hash(q.html + (q.choices || []).join('|'));
     return q;
   }
-  function gensFor(notionId, L) { return byId[notionId].gens.filter(g => g.lv.includes(L)); }
+  /* Filtre par classe (6e, 5e, 4e, 3e) : défini par niveaux.js, tout passe par défaut */
+  let keep = () => true, filtered = false;
+  function setFilter(f) { keep = f || (() => true); filtered = !!f; }
+  function gensFor(notionId, L) { return byId[notionId].gens.filter(g => g.lv.includes(L) && keep(g, L)); }
   function nearestLevelGens(notionId, L) {
     for (const d of [0, -1, 1, -2, 2, -3, 3]) { const gs = gensFor(notionId, L + d); if (gs.length) return { gs, L: L + d }; }
     return { gs: [], L };
@@ -1101,16 +1104,19 @@
   /* Tire une question nouvelle pour une notion et un niveau, en évitant les versions déjà vues */
   function draw(notionId, L, seen, avoidGen) {
     let { gs, L: LL } = nearestLevelGens(notionId, L);
+    if (!gs.length) gs = byId[notionId].gens; // notion hors de la classe choisie : on ne bloque jamais
     let best = null;
     for (let tries = 0; tries < 25; tries++) {
       let pool = gs.filter(g => g.id !== avoidGen); if (!pool.length) pool = gs;
       const g = pool[Math.floor(Math.random() * pool.length)];
       const q = make({ n: notionId, g: g.id, L: g.lv.includes(LL) ? LL : g.lv[0], s: Math.floor(Math.random() * 2 ** 31) });
+      // Classe choisie : les questions de la classe comptent pour le niveau demandé, même s'il en manque à ce niveau
+      if (filtered) q.lvl = L;
       if (!seen || !seen[q.sig]) return q;
       best = best || q;
     }
     return best;
   }
 
-  G.BANK = { NOTIONS, DOMS, byId, make, draw, gensFor, n, F, FR, fa, plain, a, p, poly, lin, linA, htable, fig: { rightTri, thalesFig, graphFig }, script, SB, SBloop, TRI, TRIPLES };
+  G.BANK = { NOTIONS, DOMS, byId, make, draw, gensFor, setFilter, n, F, FR, fa, plain, a, p, poly, lin, linA, htable, fig: { rightTri, thalesFig, graphFig }, script, SB, SBloop, TRI, TRIPLES };
 })(typeof window !== 'undefined' ? window : globalThis);

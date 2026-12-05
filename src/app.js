@@ -11,7 +11,7 @@
   const LVN = ['Non commencé', 'Novice', 'Débrouillé(e)', 'Averti(e)', 'Expert(e)'];
   const RULES = ['8 bonnes réponses sur les 10 dernières', '8 bonnes réponses sur les 10 dernières, avec au plus 2 indices en tout', '8 bonnes réponses sur les 10 dernières, sans indice', '8 bonnes réponses sur les 10 dernières, chronomètre lancé'];
   const MAXH = [3, 3, 2, 1, 0];
-  const PRIORITY = ['frac', 'eq', 'prop', 'calc', 'litt', 'pyth', 'fonc', 'stat', 'proba', 'pui', 'aire', 'conv', 'thales', 'trigo', 'transfo', 'arith', 'angles', 'algo'];
+  const PRIORITY = ['frac', 'eq', 'prop', 'calc', 'deci', 'litt', 'pyth', 'fonc', 'stat', 'proba', 'pui', 'aire', 'conv', 'thales', 'trigo', 'transfo', 'arith', 'angles', 'algo'];
   const BREVET = new Date('2027-06-24T08:00:00');
   const KEY = 'capbrevet.v1';
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -25,10 +25,21 @@
   function load() { try { const raw = localStorage.getItem(KEY); if (raw) DB = JSON.parse(raw); } catch (e) { storageOK = false; } if (!DB.profiles) DB = { v: 1, cur: null, profiles: {} }; }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(DB)); storageOK = true; markSaved(); } catch (e) { storageOK = false; } }
   const P = () => DB.profiles[DB.cur];
-  function newProfile(pseudo) {
+  function newProfile(pseudo, classe) {
     const id = 'p' + Date.now().toString(36);
-    DB.profiles[id] = { pseudo, created: Date.now(), xp: 0, streak: { n: 0, last: '' }, days: {}, notions: {}, exams: [], cur: null, settings: { tiers: false } };
+    DB.profiles[id] = { pseudo, created: Date.now(), xp: 0, streak: { n: 0, last: '' }, days: {}, notions: {}, exams: [], cur: null, settings: { tiers: false }, classe: classe || null, cumul: false };
     DB.cur = id; save();
+  }
+  /* ---------- Classe choisie (6e, 5e, 4e, 3e ou tout le programme) ---------- */
+  const CLS_NAME = { '6e': 'Sixième', '5e': 'Cinquième', '4e': 'Quatrième', '3e': 'Troisième' };
+  const applyClasse = () => { const p = P(); BANK.setClasse(p.classe || null, !!p.cumul); };
+  const NOS = () => { const p = P(); return BANK.notionsFor(p.classe || null, !!p.cumul); };
+  const prio = () => { const ids = NOS().map(x => x.id); return [...PRIORITY, ...ids.filter(id => !PRIORITY.includes(id))].filter(id => ids.includes(id)); };
+  const clsLabel = p => p.classe ? `le programme de ${p.classe}${p.cumul && p.classe !== '6e' ? ' et des classes d’avant' : ''}` : 'tout le programme du collège (brevet)';
+  function classPicker(p, compact) {
+    const opts = [...BANK.CLASSES.map(c => [c, c]), ['', compact ? 'Tout' : 'Tout le programme (brevet)']];
+    return `<div class="row small" role="group" aria-label="Choisir ma classe"${compact ? ' style="margin-top:8px"' : ''}>${opts.map(([c, l]) => `<button class="chip ${(p.classe || '') === c ? 'on' : ''}" data-act="classe" data-c="${c}" aria-pressed="${(p.classe || '') === c}">${l}</button>`).join('')}</div>
+      ${p.classe && p.classe !== '6e' ? `<label class="row small"><input type="checkbox" data-act="cumul" ${p.cumul ? 'checked' : ''}> <span>Revoir aussi les notions des classes d’avant</span></label>` : ''}`;
   }
   function NS(id) { const p = P(); return (p.notions[id] ||= { L: 1, hist: [], val: false, seen: {}, last: 0, tot: 0, ok: 0, fragile: false, okRun: 0 }); }
 
@@ -66,10 +77,10 @@
   function newSeries(mode, notion, L) {
     const p = P(); let list = [];
     if (mode === 'daily') {
-      const worked = BANK.NOTIONS.filter(x => p.notions[x.id] && p.notions[x.id].tot).map(x => x.id);
+      const worked = NOS().filter(x => p.notions[x.id] && p.notions[x.id].tot).map(x => x.id);
       const score = id => { const s = p.notions[id]; const days = (Date.now() - s.last) / 864e5; return (isWeak(id) ? 5 : 0) + Math.min(days, 10) + (s.val ? 0 : 1) + Math.random(); };
       let ids = worked.sort((a, b) => score(b) - score(a)).slice(0, 4);
-      for (const id of PRIORITY) { if (ids.length >= 4) break; if (!ids.includes(id)) ids.push(id); }
+      for (const id of prio()) { if (ids.length >= 4) break; if (!ids.includes(id)) ids.push(id); }
       const order = []; for (let i = 0; i < 6; i++) order.push(ids[i % ids.length]);
       list = order.map(id => BANK.draw(id, Math.min(Math.max(levelOf(id), 1), 3), NS(id).seen));
     } else {
@@ -102,13 +113,16 @@
   /* ---------- Écran : profil ---------- */
   function scrWelcome() {
     const list = Object.entries(DB.profiles);
-    return `<div class="wrap narrow"><section class="hero pop"><p class="eyebrow">Cap Brevet · mathématiques</p><h1>Révise le brevet à ton rythme</h1>
-      <p>Des exercices qui changent à chaque fois, une correction immédiate et des examens blancs chronométrés comme le jour J.</p></section>
+    return `<div class="wrap narrow"><section class="hero pop"><p class="eyebrow">Cap Brevet · mathématiques</p><h1>Révise les maths du collège à ton rythme</h1>
+      <p>De la 6e à la 3e : des exercices qui changent à chaque fois, une correction immédiate et des examens blancs chronométrés comme le jour J du brevet.</p></section>
       ${list.length ? `<section class="card"><h3>Choisis ton profil</h3><ul class="list">${list.map(([id, p]) => `<li><button class="rowbtn" data-act="pickProfile" data-id="${id}"><span class="t"><b>${esc(p.pseudo)}</b><span class="small muted">${p.xp} points d'expérience</span></span></button></li>`).join('')}</ul></section>` : ''}
       <section class="card"><h3>${list.length ? 'Nouveau profil' : 'Crée ton profil'}</h3>
         <form id="pform" class="col"><label for="pseudo" class="eyebrow">Ton pseudo</label>
         <input id="pseudo" class="mathin" maxlength="20" autocomplete="off" placeholder="Par exemple : Comète" required>
         <p class="notice small">Choisis un pseudo qui ne permet pas de te reconnaître. N'écris ni ton prénom, ni ton nom.</p>
+        <label for="pclasse" class="eyebrow">Ta classe</label>
+        <select id="pclasse" class="mathin"><option value="">Tout le programme du collège (je prépare le brevet)</option>${BANK.CLASSES.map(c => `<option value="${c}">${c} : seulement les notions de ${c}</option>`).join('')}</select>
+        <p class="small muted">Tu pourras changer de classe à tout moment.</p>
         <p class="small" id="pwarn" role="alert" style="color:var(--ko)"></p>
         <button class="btn primary" type="submit">Commencer</button></form>
         <p class="small muted">Tes réponses et tes progrès restent sur cet appareil. Rien n'est envoyé sur Internet. <a href="#confidentialite">Confidentialité</a></p></section>
@@ -120,32 +134,38 @@
     const p = P(); const weekAgo = Date.now() - 7 * 864e5;
     const weekQ = Object.entries(p.days).filter(([d]) => new Date(d).getTime() > weekAgo).reduce((s, [, c]) => s + c, 0);
     const weekExam = p.exams.some(e => e.date > weekAgo);
-    const weak = BANK.NOTIONS.filter(x => isWeak(x.id)).slice(0, 3);
-    const started = BANK.NOTIONS.filter(x => p.notions[x.id] && p.notions[x.id].tot).sort((a, b) => p.notions[b.id].last - p.notions[a.id].last)[0];
-    const nextNew = BANK.NOTIONS.find(x => PRIORITY.indexOf(x.id) === PRIORITY.findIndex(id => !(p.notions[id] && p.notions[id].tot)));
+    const nos = NOS(), order = prio(), cl = p.classe && p.classe !== '3e' ? p.classe : null;
+    const weak = nos.filter(x => isWeak(x.id)).slice(0, 3);
+    const started = nos.filter(x => p.notions[x.id] && p.notions[x.id].tot).sort((a, b) => p.notions[b.id].last - p.notions[a.id].last)[0];
+    const nextId = order.find(id => !(p.notions[id] && p.notions[id].tot)), nextNew = nextId && BANK.byId[nextId];
+    const firsts = order.slice(0, 4).map(id => BANK.byId[id].name.toLowerCase());
     return `<div class="wrap">
     <section class="hero pop"><p class="eyebrow">Bonjour ${esc(p.pseudo)}</p>
-      <div class="row" style="align-items:flex-end;gap:14px"><span class="big num">J-${daysTo()}</span><h1 style="font-size:1.3rem;padding-bottom:4px">avant le brevet</h1></div>
-      <p class="small" style="opacity:.85">Date indicative : fin juin 2027, à confirmer par le calendrier officiel.</p>
+      ${cl ? `<div class="row" style="align-items:flex-end;gap:14px"><span class="big num">${cl}</span><h1 style="font-size:1.3rem;padding-bottom:4px">Mes révisions de ${CLS_NAME[cl].toLowerCase()}</h1></div>
+      <p class="small" style="opacity:.85">${nos.length} notions et ${BANK.countFor(p.classe, !!p.cumul)} modèles d’exercices pour ${clsLabel(p)}.</p>` : `<div class="row" style="align-items:flex-end;gap:14px"><span class="big num">J-${daysTo()}</span><h1 style="font-size:1.3rem;padding-bottom:4px">avant le brevet</h1></div>
+      <p class="small" style="opacity:.85">Date indicative : fin juin 2027, à confirmer par le calendrier officiel.${p.classe ? ` Révisions : ${clsLabel(p)}.` : ''}</p>`}
       <div class="stats"><div class="stat"><b class="num">${p.streak.last && dayDiff(p.streak.last, today()) <= 1 ? p.streak.n : 0} jour${p.streak.n > 1 ? 's' : ''}</b>de révision d'affilée</div><div class="stat"><b class="num">${n(p.xp)}</b>points d'expérience</div><div class="stat"><b class="num">${weekQ}</b>questions cette semaine</div></div></section>
+    <section class="card"><p class="eyebrow">Ma classe</p><h3>Je révise ${clsLabel(p)}</h3>${classPicker(p)}
+      <p class="small muted">Les exercices, la révision du jour et la carte des progrès suivent ce choix. Les examens blancs du brevet portent toujours sur tout le programme.</p></section>
     <section class="card daily"><p class="eyebrow">Révision du jour</p><h2>6 questions, environ 10 minutes</h2>
-      <p class="muted">${Object.keys(p.notions).length ? 'Choisies parmi tes notions à consolider et celles que tu n’as pas revues depuis longtemps.' : 'Pour commencer : fractions, équations, pourcentages et nombres relatifs.'}</p>
+      <p class="muted">${Object.keys(p.notions).length ? 'Choisies parmi tes notions à consolider et celles que tu n’as pas revues depuis longtemps.' : `Pour commencer : ${firsts.join(', ').replace(/, ([^,]*)$/, ' et $1')}.`}</p>
       <a class="btn sun block" href="#serie" data-act="daily">Commencer la révision du jour</a></section>
     <div class="grid2">
       <section class="card"><h3>${weak.length ? 'Notions à renforcer' : 'Pour continuer'}</h3><ul class="list">
         ${(weak.length ? weak : [started, nextNew].filter(Boolean)).filter((x, i, a) => a.indexOf(x) === i).map(no => `<li><a class="rowbtn" href="#entrainer" data-act="notion" data-id="${no.id}"><span class="t"><b>${no.name}</b><span class="small muted">${p.notions[no.id] && p.notions[no.id].tot ? `${recent(no.id)} justes sur les ${p.notions[no.id].hist.length} dernières` : 'Pas encore commencé'}</span></span>${lvChip(levelOf(no.id), p.notions[no.id] && p.notions[no.id].val)}</a></li>`).join('') || '<li class="muted">Lance ta première révision !</li>'}
       </ul></section>
-      <section class="card exam-card"><p class="eyebrow">Objectif de la semaine</p><h3>${weekExam ? '✓ Examen blanc fait cette semaine' : 'Faire un examen blanc d’automatismes'}</h3><p class="muted">15 questions en 20 minutes, sans calculatrice, sur 6 points.</p><a class="btn" href="#brevet">Voir les examens blancs</a></section>
+      ${cl ? `<section class="card exam-card"><p class="eyebrow">Plus tard, le brevet</p><h3>Examens blancs du brevet</h3><p class="muted">Ils portent sur tout le programme du collège, de la 6e à la 3e. Tu peux les essayer quand tu veux.</p><a class="btn" href="#brevet">Voir les examens blancs</a></section>` : `<section class="card exam-card"><p class="eyebrow">Objectif de la semaine</p><h3>${weekExam ? '✓ Examen blanc fait cette semaine' : 'Faire un examen blanc d’automatismes'}</h3><p class="muted">15 questions en 20 minutes, sans calculatrice, sur 6 points.</p><a class="btn" href="#brevet">Voir les examens blancs</a></section>`}
     </div></div>`;
   }
 
   /* ---------- Écran : s'entraîner ---------- */
   function scrTrain() {
-    const p = P(); const no = BANK.byId[S.notion] || BANK.NOTIONS[0]; const st = p.notions[no.id];
+    const p = P(), nos = NOS(); if (!nos.some(x => x.id === S.notion)) { S.notion = nos[0].id; S.pickL = null; }
+    const no = BANK.byId[S.notion]; const st = p.notions[no.id];
     const L = st ? st.L : 1, h = st ? st.hist : [], good = h.filter(x => x.ok).length;
     const pickL = Math.min(S.pickL || L, L);
     const detail = `<section class="card detail pop" id="detail" aria-live="polite">
-      <p class="eyebrow">${BANK.DOMS[no.dom]} · ${no.cls}</p><h2>${no.name}</h2>
+      <p class="eyebrow">${BANK.DOMS[no.dom]} · ${p.classe ? `questions de ${p.classe}${p.cumul && p.classe !== '6e' ? ' et d’avant' : ''}` : no.cls}</p><h2>${no.name}</h2>
       <div class="ladder">${[1, 2, 3, 4].map(k => `<div class="step ${k < L || (k === 4 && st && st.val) ? 'done' : ''} ${k === L && !(st && st.val) ? 'cur' : ''}"><span class="ico">${k < L || (k === 4 && st && st.val) ? '✓' : k}</span><b>${LVN[k]}</b></div>`).join('')}</div>
       <div><div class="row small"><span>${st && st.val ? 'Notion validée. Continue à la réviser de temps en temps.' : `Niveau ${LVN[L]} : <b class="num">${good} bonne${good > 1 ? 's' : ''} réponse${good > 1 ? 's' : ''}</b> sur les ${h.length} dernières`}</span></div>
       <div class="bar" style="margin-top:6px" role="img" aria-label="${good} sur 10"><span style="width:${good * 10}%"></span></div>
@@ -160,8 +180,8 @@
       <p class="small muted">${MAXH[pickL] ? `Au niveau ${LVN[pickL]} : ${MAXH[pickL]} indice${MAXH[pickL] > 1 ? 's' : ''} par question.` : 'Au niveau Expert(e) : pas d’indice, chronomètre lancé, comme à l’examen.'}${pickL >= 3 ? ' Calculatrice autorisée seulement quand la question l’indique.' : ''}</p>
     </section>`;
     const doms = Object.keys(BANK.DOMS);
-    return `<div class="wrap"><div><p class="eyebrow">S'entraîner</p><h1>Choisis une notion</h1></div>
-    <div class="train"><div class="col">${doms.map(d => `<section class="card"><h3>${BANK.DOMS[d]}</h3><ul class="list">${BANK.NOTIONS.filter(x => x.dom === d).map(it => `<li><button class="rowbtn" data-act="notion" data-id="${it.id}" aria-pressed="${it.id === no.id}"><span class="t"><b>${it.name}</b>${isWeak(it.id) ? '<span class="small" style="color:var(--ko)">À renforcer</span>' : ''}</span>${lvChip(levelOf(it.id), p.notions[it.id] && p.notions[it.id].val)}</button></li>`).join('')}</ul></section>`).join('')}</div>
+    return `<div class="wrap"><div><p class="eyebrow">S'entraîner · ${clsLabel(p)}</p><h1>Choisis une notion</h1>${classPicker(p, true)}</div>
+    <div class="train"><div class="col">${doms.filter(d => nos.some(x => x.dom === d)).map(d => `<section class="card"><h3>${BANK.DOMS[d]}</h3><ul class="list">${nos.filter(x => x.dom === d).map(it => `<li><button class="rowbtn" data-act="notion" data-id="${it.id}" aria-pressed="${it.id === no.id}"><span class="t"><b>${it.name}</b>${isWeak(it.id) ? '<span class="small" style="color:var(--ko)">À renforcer</span>' : ''}</span>${lvChip(levelOf(it.id), p.notions[it.id] && p.notions[it.id].val)}</button></li>`).join('')}</ul></section>`).join('')}</div>
     ${detail}</div></div>`;
   }
 
@@ -369,7 +389,7 @@
   function scrBrevet() {
     const p = P(), c = p.cur;
     const last = p.exams.slice(-3).reverse();
-    return `<div class="wrap"><div><p class="eyebrow">Brevet blanc</p><h1>Conditions d'examen</h1><p class="muted">Pas d'aide, pas de correction avant la fin. Le temps continue de s'écouler si tu quittes l'application.</p></div>
+    return `<div class="wrap"><div><p class="eyebrow">Brevet blanc</p><h1>Conditions d'examen</h1><p class="muted">Pas d'aide, pas de correction avant la fin. Le temps continue de s'écouler si tu quittes l'application.</p>${p.classe && p.classe !== '3e' ? `<p class="notice small">Les examens blancs portent sur tout le programme du collège, pas seulement sur la ${p.classe}. Certaines questions te sembleront nouvelles : c'est normal.</p>` : ''}</div>
     ${c ? `<div class="notice"><b>Épreuve en cours :</b> il reste <b class="num">${clock(c.end - Date.now())}</b>. <a href="#${c.type === 'pb' ? 'examen-pb' : 'examen'}">Reprendre l'épreuve</a></div>` : ''}
     <div class="grid2">
       <section class="card exam-card"><p class="eyebrow">Partie 1</p><h2>Automatismes</h2>
@@ -525,8 +545,8 @@
           ${ex.map((e, i) => `<circle cx="${px(i)}" cy="${py(e.score)}" r="${i === ex.length - 1 ? 5 : 3.5}" fill="${i === ex.length - 1 ? 'var(--sun)' : 'var(--accent)'}" stroke="var(--surface)" stroke-width="1.5"/>`).join('')}
           <text x="${px(ex.length - 1)}" y="${py(ex[ex.length - 1].score) - 10}" text-anchor="middle" style="fill:var(--ink);font-weight:700">${fmt(ex[ex.length - 1].score)}</text></svg>` : '<p class="muted small">Aucun examen blanc pour l’instant.</p>'}</section>
     </div>
-    <section class="card"><h3>Carte des notions</h3><div class="legend">${[1, 2, 3, 4].map(l => lvChip(l)).join('')}<span>Fond rosé : à renforcer</span></div>
-      ${Object.keys(BANK.DOMS).map(d => `<div><p class="small muted" style="margin:6px 0">${BANK.DOMS[d]}</p><div class="map">${BANK.NOTIONS.filter(x => x.dom === d).map(it => { const st = p.notions[it.id]; return `<button class="tile ${isWeak(it.id) ? 'weak' : ''}" data-l="${levelOf(it.id)}" data-act="notion" data-id="${it.id}" data-go="entrainer"><b>${it.name}</b>${lvChip(levelOf(it.id), st && st.val)}<span class="small muted num">${st && st.tot ? `${st.hist.filter(x => x.ok).length} / ${st.hist.length} récentes` : 'Pas commencé'}</span></button>`; }).join('')}</div></div>`).join('')}
+    <section class="card"><h3>Carte des notions</h3><p class="small muted">Notions affichées : ${clsLabel(p)}. <a href="#reglages">Changer de classe</a></p><div class="legend">${[1, 2, 3, 4].map(l => lvChip(l)).join('')}<span>Fond rosé : à renforcer</span></div>
+      ${Object.keys(BANK.DOMS).filter(d => NOS().some(x => x.dom === d)).map(d => `<div><p class="small muted" style="margin:6px 0">${BANK.DOMS[d]}</p><div class="map">${NOS().filter(x => x.dom === d).map(it => { const st = p.notions[it.id]; return `<button class="tile ${isWeak(it.id) ? 'weak' : ''}" data-l="${levelOf(it.id)}" data-act="notion" data-id="${it.id}" data-go="entrainer"><b>${it.name}</b>${lvChip(levelOf(it.id), st && st.val)}<span class="small muted num">${st && st.tot ? `${st.hist.filter(x => x.ok).length} / ${st.hist.length} récentes` : 'Pas commencé'}</span></button>`; }).join('')}</div></div>`).join('')}
     </section>
     ${p.exams.length ? `<section class="card"><h3>Historique des examens blancs</h3><div class="tbl"><table class="res-table"><thead><tr><th>Date</th><th>Épreuve</th><th>Note</th><th></th></tr></thead><tbody>${p.exams.map((e, i) => ({ e, i })).reverse().map(({ e, i }) => `<tr><td class="num">${new Date(e.date).toLocaleDateString('fr-FR')}</td><td>${{ auto: 'Automatismes', pb: 'Problèmes', full: 'Brevet complet' }[e.type]}</td><td class="num"><b>${fmt(e.score)} / ${e.max}</b></td><td><a href="#copie" data-act="copy" data-i="${i}">Voir la copie</a></td></tr>`).join('')}</tbody></table></div></section>` : ''}
     </div>`;
@@ -539,6 +559,7 @@
     return `<div class="wrap narrow"><div><p class="eyebrow">Réglages</p><h1>Mon profil</h1></div>
     <section class="card"><h3>Profil</h3><p>Pseudo : <b>${esc(p.pseudo)}</b> · créé le ${new Date(p.created).toLocaleDateString('fr-FR')}</p>
       <div class="row"><button class="btn" data-act="switchProfile">Changer de profil</button></div></section>
+    <section class="card"><h3>Ma classe</h3><p class="small muted">Choisis ta classe pour ne réviser que ses notions, ou « Tout le programme » pour préparer le brevet. Tes progrès sont gardés quand tu changes.</p>${classPicker(p)}</section>
     <section class="card"><h3>Sauvegarde et changement d'appareil</h3>
       <p class="small muted">Tes progrès sont enregistrés dans ce navigateur. Pour les garder en sécurité ou les retrouver sur un autre appareil, copie ton code de sauvegarde et colle-le de l'autre côté. Pense à le faire de temps en temps.</p>
       <div class="row"><button class="btn primary" data-act="export">Copier mon code de sauvegarde</button></div>
@@ -577,7 +598,7 @@
   function render(keep) {
     let r = route();
     if (!DB.cur || !P()) { document.body.classList.remove('exam'); document.body.classList.add('noprofile'); view.innerHTML = r === 'confidentialite' ? scrPrivacy() : scrWelcome(); bindForm(); return; }
-    document.body.classList.remove('noprofile');
+    document.body.classList.remove('noprofile'); applyClasse();
     const c = P().cur;
     if (c && Date.now() >= c.end) { if (c.type === 'pb') submitExamPb(true); else submitExam(true); return; }
     const er = c ? (c.type === 'pb' ? 'examen-pb' : 'examen') : null;
@@ -595,7 +616,7 @@
     const f = document.getElementById('pform'); if (!f) return;
     const inpt = document.getElementById('pseudo'), warn = document.getElementById('pwarn');
     inpt.addEventListener('input', () => { warn.textContent = /^[A-ZÀ-Ý][a-zà-ÿ]+[\s-]+[A-ZÀ-Ý][a-zà-ÿ]+$/.test(inpt.value.trim()) ? 'Ce pseudo ressemble à un prénom suivi d’un nom. Choisis plutôt un surnom.' : ''; });
-    f.addEventListener('submit', e => { e.preventDefault(); const v = inpt.value.trim().slice(0, 20); if (!v) return; newProfile(v); location.hash = 'accueil'; render(); });
+    f.addEventListener('submit', e => { e.preventDefault(); const v = inpt.value.trim().slice(0, 20); if (!v) return; newProfile(v, document.getElementById('pclasse').value); location.hash = 'accueil'; render(); });
   }
   window.addEventListener('hashchange', () => render());
   window.addEventListener('pagehide', () => { if (DB.cur) save(); });
@@ -672,6 +693,8 @@
       case 'export': { const code = exportCode(); S.expMsg = 'Code copié. Colle-le dans un message ou un fichier pour le garder.'; try { navigator.clipboard.writeText(code).catch(() => { S.expMsg = 'Sélectionne le code ci-dessous et copie-le.'; render(true); }); } catch (_) { S.expMsg = 'Sélectionne le code ci-dessous et copie-le.'; } render(true); break; }
       case 'import': { try { const o = JSON.parse(decodeURIComponent(escape(atob(S.imp.trim())))); if (o.app !== 'capbrevet' || !o.profile) throw 0; const id = 'p' + Date.now().toString(36); o.profile.cur = null; DB.profiles[id] = o.profile; DB.cur = id; save(); S.imp = ''; S.impMsg = `Sauvegarde de « ${esc(o.profile.pseudo)} » restaurée.`; } catch (err) { S.impMsg = 'Ce code n’est pas valide. Vérifie que tu l’as copié en entier.'; } render(true); break; }
       case 'tiers': p.settings.tiers = b.checked; save(); break;
+      case 'classe': p.classe = b.dataset.c || null; save(); render(true); break;
+      case 'cumul': p.cumul = b.checked; save(); render(true); break;
       case 'delAsk': S.del = true; render(true); break;
       case 'delNo': S.del = false; render(true); break;
       case 'delYes': delete DB.profiles[DB.cur]; DB.cur = null; S.del = false; save(); location.hash = 'accueil'; render(); break;
