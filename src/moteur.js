@@ -161,6 +161,10 @@
       if (!okP) return { ok: false, t: 'Juste, mais pas sous la forme demandée', m: 'La consigne demande une seule puissance de 10, par exemple 10^5 ou 10^-3.' };
       return { ok: true };
     }
+    if (form === 'dec') { // un nombre écrit directement (entier ou décimal), sans fraction ni opération
+      if (n.t !== 'n') return { ok: false, t: 'Juste, mais pas sous la forme demandée', m: 'La consigne demande l’écriture décimale, par exemple 0,75.' };
+      return { ok: true };
+    }
     if (form === 'int') {
       if (!isInt(n)) return { ok: false, t: 'Juste, mais pas sous la forme demandée', m: 'Donne le résultat sous forme d’un nombre entier.' };
       return { ok: true };

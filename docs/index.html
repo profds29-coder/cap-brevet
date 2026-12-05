@@ -466,6 +466,10 @@ details.calc output{display:block;min-height:1.6em}
       if (!okP) return { ok: false, t: 'Juste, mais pas sous la forme demandée', m: 'La consigne demande une seule puissance de 10, par exemple 10^5 ou 10^-3.' };
       return { ok: true };
     }
+    if (form === 'dec') { // un nombre écrit directement (entier ou décimal), sans fraction ni opération
+      if (n.t !== 'n') return { ok: false, t: 'Juste, mais pas sous la forme demandée', m: 'La consigne demande l’écriture décimale, par exemple 0,75.' };
+      return { ok: true };
+    }
     if (form === 'int') {
       if (!isInt(n)) return { ok: false, t: 'Juste, mais pas sous la forme demandée', m: 'Donne le résultat sous forme d’un nombre entier.' };
       return { ok: true };
@@ -1665,7 +1669,10 @@ details.calc output{display:block;min-height:1.6em}
     q.sig = gen.id + ':' + hash(q.html + (q.choices || []).join('|'));
     return q;
   }
-  function gensFor(notionId, L) { return byId[notionId].gens.filter(g => g.lv.includes(L)); }
+  /* Filtre par classe (6e, 5e, 4e, 3e) : défini par niveaux.js, tout passe par défaut */
+  let keep = () => true, filtered = false;
+  function setFilter(f) { keep = f || (() => true); filtered = !!f; }
+  function gensFor(notionId, L) { return byId[notionId].gens.filter(g => g.lv.includes(L) && keep(g, L)); }
   function nearestLevelGens(notionId, L) {
     for (const d of [0, -1, 1, -2, 2, -3, 3]) { const gs = gensFor(notionId, L + d); if (gs.length) return { gs, L: L + d }; }
     return { gs: [], L };
@@ -1673,18 +1680,21 @@ details.calc output{display:block;min-height:1.6em}
   /* Tire une question nouvelle pour une notion et un niveau, en évitant les versions déjà vues */
   function draw(notionId, L, seen, avoidGen) {
     let { gs, L: LL } = nearestLevelGens(notionId, L);
+    if (!gs.length) gs = byId[notionId].gens; // notion hors de la classe choisie : on ne bloque jamais
     let best = null;
     for (let tries = 0; tries < 25; tries++) {
       let pool = gs.filter(g => g.id !== avoidGen); if (!pool.length) pool = gs;
       const g = pool[Math.floor(Math.random() * pool.length)];
       const q = make({ n: notionId, g: g.id, L: g.lv.includes(LL) ? LL : g.lv[0], s: Math.floor(Math.random() * 2 ** 31) });
+      // Classe choisie : les questions de la classe comptent pour le niveau demandé, même s'il en manque à ce niveau
+      if (filtered) q.lvl = L;
       if (!seen || !seen[q.sig]) return q;
       best = best || q;
     }
     return best;
   }
 
-  G.BANK = { NOTIONS, DOMS, byId, make, draw, gensFor, n, F, FR, fa, plain, a, p, poly, lin, linA, htable, fig: { rightTri, thalesFig, graphFig }, script, SB, SBloop, TRI, TRIPLES };
+  G.BANK = { NOTIONS, DOMS, byId, make, draw, gensFor, setFilter, n, F, FR, fa, plain, a, p, poly, lin, linA, htable, fig: { rightTri, thalesFig, graphFig }, script, SB, SBloop, TRI, TRIPLES };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* =====================================================================
@@ -2688,6 +2698,219 @@ details.calc output{display:block;min-height:1.6em}
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* =====================================================================
+   Cap Brevet – révisions par classe (6e, 5e, 4e, 3e)
+   1. Ajoute des questions de 6e (cycle 3) : nouvelle notion « Nombres
+      décimaux » et quelques générateurs dans les notions existantes.
+   2. Indique pour chaque générateur la classe où la notion est étudiée,
+      d'après les programmes officiels (cycle 3 pour la 6e, repères
+      annuels du cycle 4 pour la 5e, la 4e et la 3e).
+      - cls: '4e'                       → tous les niveaux de difficulté en 4e ;
+      - cls: { 1: '4e', 3: '3e' }       → niveaux 1 et 2 en 4e, 3 et 4 en 3e
+        (un niveau absent prend la classe du niveau précédent).
+   Un générateur ajouté plus tard peut porter son propre champ cls ; sinon
+   il doit être ajouté au tableau CLASSES ci-dessous. Le test
+   tests/test-niveaux.js vérifie que chaque générateur a une classe.
+   ===================================================================== */
+(function (G) {
+  'use strict';
+  const { R, pick, shuffle, roundTo } = G.M;
+  const B = G.BANK, { n, F, a } = B;
+  const H = (...h) => h;
+  const errsF = (v, list) => list.filter(e => e.v === undefined || Math.abs(e.v - v) > 1e-9);
+  function qcm(html, good, wrong, corr, hints) {
+    const w = [...new Set(wrong.map(String))].filter(x => x !== String(good)).slice(0, 3);
+    const choices = shuffle([String(good), ...w]);
+    const correct = choices.indexOf(String(good));
+    return { type: 'qcm', html, choices, correct, ans: String(correct), corr, hints };
+  }
+  const dec = (x, k) => roundTo(x, k ?? 6);
+
+  /* =====================================================================
+     1. Questions de 6e
+     ===================================================================== */
+  const RANGS = [['milliers', 1000], ['centaines', 100], ['dizaines', 10], ['unités', 1], ['dixièmes', 0.1], ['centièmes', 0.01], ['millièmes', 0.001]];
+  const deci = {
+    id: 'deci', name: 'Nombres décimaux', dom: 'nc', cls: '6e',
+    flash: `<b>Valeur des chiffres.</b> Dans 4 735,28 : 5 est le chiffre des unités, 2 celui des dixièmes, 8 celui des centièmes.<br><b>× 10, × 100, × 1 000.</b> Chaque chiffre prend une valeur 10, 100, 1 000 fois plus grande : 3,47 × 100 = 347. Pour ÷ 10, ÷ 100, ÷ 1 000, c'est l'inverse.<br><b>Comparer.</b> On compare la partie entière, puis les dixièmes, puis les centièmes… 2,5 &gt; 2,45 car 5 dixièmes &gt; 4 dixièmes.<br><b>Fractions décimales.</b> ${F(37, 100)} = 0,37 et ${F(7, 10)} = 0,7.`,
+    gens: [
+      { id: 'dc-pos', lv: [1, 2], auto: true, f(L) {
+        if (L === 1) {
+          const digits = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 7); // 7 chiffres tous différents
+          const x = digits.reduce((s, d, i) => s + d * RANGS[i][1], 0);
+          const i = R(1, 6), v = digits[i];
+          return { html: `Dans le nombre ${n(dec(x, 3))}, quel est le chiffre des ${RANGS[i][0]} ?`, v, ans: String(v), form: 'int',
+            corr: `${n(dec(x, 3))} : le chiffre des ${RANGS[i][0]} est ${v}.`,
+            errs: i === 3 ? [] : errsF(v, [{ v: digits[6 - i], m: 'Attention au sens : après la virgule on lit dixièmes, centièmes, millièmes ; avant, unités, dizaines, centaines.' }]),
+            hints: H('Repère la virgule : le chiffre juste avant est celui des unités.', 'Après la virgule : dixièmes, puis centièmes, puis millièmes.', 'Exemple : dans 52,736, le chiffre des centièmes est 3.') };
+        }
+        const u = R(1, 99), parts = shuffle([4, 5, 6]).slice(0, R(1, 2)).sort();
+        let v = u, txt = `${u} unité${u > 1 ? 's' : ''}`;
+        parts.forEach((k, j) => { const c = R(1, 9); v += c * RANGS[k][1]; txt += `${j === parts.length - 1 ? ' et' : ','} ${c} ${RANGS[k][0].replace(/s$/, c > 1 ? 's' : '')}`; });
+        v = dec(v, 3);
+        const wrong = parts.length === 1 && parts[0] > 4 ? u + (v - u) * 10 ** (parts[0] - 4) : NaN;
+        return { html: `Écrire en chiffres le nombre : ${txt}.`, v, ans: a(v), form: 'dec',
+          corr: `${txt} = ${n(v)}`, errs: errsF(v, [{ v: dec(wrong, 3), m: 'Pense aux zéros : s’il n’y a pas de dixièmes, on écrit 0 au rang des dixièmes.' }]),
+          hints: H('Écris d’abord la partie entière, puis la virgule.', 'Place chaque chiffre à son rang : dixièmes, centièmes, millièmes. Mets un 0 dans les rangs vides.', 'Exemple : 3 unités et 7 centièmes = 3,07.') };
+      } },
+      { id: 'dc-10', lv: [1, 2], auto: true, f(L) {
+        const k = pick([10, 100, 1000]), x = dec(R(1, 9999) / pick([10, 100, 1000]), 3);
+        const mul = L === 1 || R(0, 2) === 0, v = dec(mul ? x * k : x / k, 6);
+        return { html: `Calculer : <span class="math">${n(x)} ${mul ? '×' : '÷'} ${n(k)}</span>`, v, ans: a(v), form: 'dec',
+          corr: `${mul ? 'Multiplier' : 'Diviser'} par ${n(k)} : chaque chiffre prend une valeur ${n(k)} fois plus ${mul ? 'grande' : 'petite'}. ${n(x)} ${mul ? '×' : '÷'} ${n(k)} = ${n(v)}`,
+          errs: errsF(v, [{ v: dec(mul ? x / k : x * k, 6), m: mul ? 'En multipliant par ' + n(k) + ', le nombre devient plus grand.' : 'En divisant par ' + n(k) + ', le nombre devient plus petit.' }]),
+          hints: H(mul ? 'Le résultat doit être plus grand.' : 'Le résultat doit être plus petit.', `${n(k)} a ${String(k).length - 1} zéro${k > 10 ? 's' : ''} : chaque chiffre change de ${String(k).length - 1} rang${k > 10 ? 's' : ''}.`, mul ? 'Exemple : 3,47 × 100 = 347.' : 'Exemple : 52,1 ÷ 100 = 0,521.') };
+      } },
+      { id: 'dc-cmp', lv: [1, 2], auto: true, f(L) {
+        const e = R(0, 9), d = R(1, 8), c = R(1, 9);
+        const vals = L === 1 ? [e + d / 10, e + (d - 1) / 10 + c / 100, e + d / 100, e + (d + 1) / 100 + c / 1000]
+          : [e + d / 10 + c / 1000, e + d / 10 + (c > 1 ? c - 1 : 0) / 100, e + (d - 1) / 10 + 9 / 100 + 9 / 1000, e + d / 100 + c / 10000];
+        const vs = [...new Set(vals.map(x => dec(x, 4)))];
+        const big = R(0, 1) === 0, best = big ? Math.max(...vs) : Math.min(...vs);
+        return qcm(`Quel est le ${big ? 'plus grand' : 'plus petit'} de ces nombres ?`, n(best), vs.filter(x => x !== best).map(n),
+          `On compare la partie entière, puis le chiffre des dixièmes, puis celui des centièmes… Le ${big ? 'plus grand' : 'plus petit'} est ${n(best)}.`,
+          H('Un nombre avec plus de chiffres après la virgule n’est pas forcément plus grand.', 'Écris tous les nombres avec le même nombre de décimales en ajoutant des zéros, puis compare.', 'Exemple : 2,5 = 2,50 et 2,50 > 2,45.'));
+      } },
+      { id: 'dc-op', lv: [1, 2, 3], auto: true, f(L) {
+        if (L === 1) { const x = dec(R(11, 999) / 10, 1), y = dec(R(101, 9999) / 100, 2), v = dec(x + y, 2);
+          return { html: `Calculer : <span class="math">${n(x)} + ${n(y)}</span>`, v, ans: a(v), corr: `On aligne les virgules : ${n(x)} + ${n(y)} = ${n(v)}`,
+            errs: errsF(v, [{ v: dec(x * 10 + y, 2), m: 'Aligne les virgules : les dixièmes sous les dixièmes.' }]), hints: H('Pose l’opération en colonnes.', 'Aligne les virgules, et complète par des zéros si besoin.', 'Exemple : 3,5 + 12,47 = 3,50 + 12,47 = 15,97.') }; }
+        if (L === 2) { const x = R(5, 60), y = dec(R(101, x * 100 - 1) / 100, 2), v = dec(x - y, 2);
+          return { html: `Calculer : <span class="math">${x} − ${n(y)}</span>`, v, ans: a(v), corr: `${x} = ${x},00, donc ${x},00 − ${n(y)} = ${n(v)}`,
+            hints: H(`Écris ${x} sous la forme ${x},00.`, 'Aligne les virgules, puis soustrais en commençant par la droite.', 'Exemple : 10 − 3,25 = 10,00 − 3,25 = 6,75.') }; }
+        const X = R(11, 99), small = R(0, 1) === 1, Y = R(small ? 2 : 3, 9), x = X / 10, y = small ? Y / 10 : Y, P = X * Y, nd = small ? 2 : 1, v = dec(P / 10 ** nd, 2);
+        return { html: `Calculer : <span class="math">${n(x)} × ${n(y)}</span>`, v, ans: a(v), corr: `Sans les virgules : ${X} × ${Y} = ${P}. Il y a ${nd} chiffre${nd > 1 ? 's' : ''} après la virgule dans les facteurs, donc ${n(x)} × ${n(y)} = ${n(v)}`,
+          errs: errsF(v, [{ v: P, m: 'N’oublie pas la virgule : compte les chiffres après la virgule dans les deux facteurs.' }]),
+          hints: H('Multiplie d’abord sans t’occuper des virgules.', 'Le résultat a autant de chiffres après la virgule que les deux facteurs réunis.', 'Exemple : 2,4 × 0,3 → 24 × 3 = 72 → 0,72.') };
+      } },
+      { id: 'dc-frac', lv: [1, 2], auto: true, f(L) {
+        const k = pick([10, 100, 1000]), num = R(1, k === 10 ? 99 : k === 100 ? 999 : 9999);
+        if (L === 1) { const v = dec(num / k, 4);
+          return { html: `Écrire ${F(num, k)} sous forme d’un nombre décimal.`, v, ans: a(v), form: 'dec', corr: `${F(num, k)} = ${n(num)} ${k === 10 ? 'dixièmes' : k === 100 ? 'centièmes' : 'millièmes'} = ${n(v)}`,
+            errs: errsF(v, [{ v: dec(num / (k * 10), 5), m: 'Compte les zéros du dénominateur : ils indiquent le nombre de chiffres après la virgule.' }, { v: dec(num * 10 / k, 4), m: 'Compte les zéros du dénominateur : ils indiquent le nombre de chiffres après la virgule.' }]),
+            hints: H(`${F(1, k)} se lit « un ${k === 10 ? 'dixième' : k === 100 ? 'centième' : 'millième'} ».`, `Il y a ${String(k).length - 1} chiffre${k > 10 ? 's' : ''} après la virgule.`, 'Exemple : 37/100 = 0,37 et 405/100 = 4,05.') }; }
+        const x = dec(R(1, 99) / 100, 2), v = Math.round(x * 100);
+        return { html: `Compléter : ${n(x)} = ${F('…', 100)}. Quel est le numérateur ?`, v, ans: String(v), form: 'int', corr: `${n(x)} = ${v} centièmes = ${F(v, 100)}`,
+          errs: errsF(v, [{ v: Math.round(x * 10), m: 'Ici on compte en centièmes : ' + n(x) + ' × 100.' }]), hints: H('Combien de centièmes dans ce nombre ?', 'Multiplie le nombre par 100.', 'Exemple : 0,45 = 45/100.') };
+      } },
+      { id: 'dc-arr', lv: [2, 3], auto: true, f(L) {
+        const r = L === 2 ? 0 : 1, x = dec(R(1001, 99999) / 1000, 3);
+        if (Math.floor(Math.round(x * 1000) / 10 ** (2 - r)) % 10 === 0) return deci.gens[5].f(L);
+        const X = Math.round(x * 1000), next = Math.floor(X / 10 ** (2 - r)) % 10, T = Math.floor(X / 10 ** (3 - r));
+        const tr = T / 10 ** r, v = dec((T + (next >= 5 ? 1 : 0)) / 10 ** r, r);
+        return { html: `Arrondir ${n(x)} ${r === 0 ? 'à l’unité' : 'au dixième'}.`, v, ans: a(v), form: 'dec',
+          corr: `On regarde le chiffre ${r === 0 ? 'des dixièmes' : 'des centièmes'} : ${next}. ${next >= 5 ? 'Il vaut 5 ou plus : on arrondit au-dessus.' : 'Il est plus petit que 5 : on garde.'} ${n(x)} ≈ ${n(v)}`,
+          errs: errsF(v, [{ v: dec(tr, r), m: 'Regarde le chiffre suivant : à partir de 5, on arrondit au-dessus.' }, { v: dec(tr + 10 ** -r, r), m: 'Le chiffre suivant est plus petit que 5 : on n’arrondit pas au-dessus.' }]),
+          hints: H(`Repère le chiffre ${r === 0 ? 'des unités' : 'des dixièmes'}.`, 'Regarde le chiffre juste après : de 0 à 4 on garde, de 5 à 9 on ajoute 1.', 'Exemple : 7,46 arrondi au dixième donne 7,5.') };
+      } },
+      { id: 'dc-grad', lv: [1, 2], auto: true, f(L) {
+        const s = L === 1 ? 0 : R(1, 20), parts = L === 1 ? 10 : pick([10, 5, 4]), i = R(1, parts - 1), v = dec(s + i / parts, 3);
+        return { html: `Sur une droite graduée, l’intervalle entre ${s} et ${s + 1} est partagé en ${parts} parts égales. Un point est placé sur la ${i}<sup>e</sup> graduation après ${s}. Quelle est son abscisse ?`, v, ans: a(v), form: 'dec',
+          corr: `Une graduation vaut 1 ÷ ${parts} = ${n(dec(1 / parts, 3))}. Abscisse : ${s} + ${i} × ${n(dec(1 / parts, 3))} = ${n(v)}`,
+          errs: errsF(v, [{ v: dec(s + i / 10, 3), m: `Attention : l’unité est partagée en ${parts} parts, pas forcément en 10.` }]),
+          hints: H('Combien vaut une graduation ?', `Une graduation vaut 1 ÷ ${parts}.`, 'Exemple : unité partagée en 4, 3 graduations après 2 → 2 + 3 × 0,25 = 2,75.') };
+      } }
+    ]
+  };
+  B.NOTIONS.unshift(deci); B.byId.deci = deci;
+
+  B.byId.angles.gens.push(
+    { id: 'an-nat', lv: [1], auto: false, f() {
+      const x = pick([R(5, 85), 90, R(95, 175), 180]), good = x < 90 ? 'aigu' : x === 90 ? 'droit' : x < 180 ? 'obtus' : 'plat';
+      const choices = ['aigu', 'droit', 'obtus', 'plat'], correct = choices.indexOf(good);
+      return { type: 'qcm', html: `Un angle mesure ${x}°. Cet angle est :`, choices, correct, ans: String(correct),
+        corr: `${x}° : ${good === 'aigu' ? 'moins de 90°, c’est un angle aigu' : good === 'droit' ? '90°, c’est un angle droit' : good === 'obtus' ? 'entre 90° et 180°, c’est un angle obtus' : '180°, c’est un angle plat'}.`,
+        hints: H('Compare la mesure à 90° et à 180°.', 'Aigu : moins de 90°. Droit : 90°. Obtus : entre 90° et 180°. Plat : 180°.', '') };
+    } }
+  );
+  B.byId.frac.gens.push(
+    { id: 'fr-dec6', lv: [1], auto: true, f() {
+      const [u, d] = pick([[1, 2], [1, 4], [3, 4], [1, 5], [2, 5], [3, 5], [4, 5], [3, 2], [5, 4], [7, 2], [1, 10], [9, 10]]), v = u / d;
+      return { html: `Écrire ${F(u, d)} sous forme d’un nombre décimal.`, v, ans: a(v), form: 'dec', corr: `${F(u, d)} = ${u} ÷ ${d} = ${n(v)}`,
+        errs: errsF(v, [{ v: dec(d / u, 4), m: `${F(u, d)} = ${u} ÷ ${d}, pas ${d} ÷ ${u}.` }]),
+        hints: H(`${F(u, d)} est le quotient de ${u} par ${d}.`, `Calcule ${u} ÷ ${d}.`, 'Exemple : 3/4 = 3 ÷ 4 = 0,75.') };
+    } },
+    { id: 'fr-quot', lv: [1, 2], auto: true, f(L) {
+      let u, d; do { u = R(1, 12); d = R(2, 12); } while (u % d === 0);
+      const v = u / d;
+      return { html: L === 1 ? `Quel nombre, multiplié par ${d}, donne ${u} ? Écrire la réponse sous forme de fraction.` : `Compléter : ${d} × … = ${u}. Écrire le nombre manquant sous forme de fraction.`, v, ans: `${u}/${d}`, form: 'frac',
+        corr: `Le nombre qui, multiplié par ${d}, donne ${u}, est le quotient ${F(u, d)}.`,
+        errs: errsF(v, [{ v: d / u, m: `On cherche ${u} ÷ ${d} : le nombre ${u} va au numérateur.` }]),
+        hints: H(`On cherche ${u} ÷ ${d}.`, `Le quotient de a par b s’écrit a/b.`, 'Exemple : 7 × 3/7 = 3.') };
+    } }
+  );
+
+  /* =====================================================================
+     2. Classe de chaque générateur
+     ===================================================================== */
+  const CLASSES = {
+    // Nombres décimaux (6e)
+    'dc-pos': '6e', 'dc-10': '6e', 'dc-cmp': '6e', 'dc-op': '6e', 'dc-frac': '6e', 'dc-arr': '6e', 'dc-grad': '6e',
+    // Nombres relatifs et priorités
+    'rel-add': '5e', 'rel-mul': '4e', prio: { 2: '5e', 4: '4e' }, 'rel-cmp': '5e', 'rel-signe': '4e', 'rel-ctx': '5e', 'rel-chain': '4e',
+    // Fractions
+    'fr-dec6': '6e', 'fr-quot': '6e', 'fr-of': '6e', 'fr-simp': '5e', 'fr-add': { 1: '5e', 3: '4e' }, 'fr-cmp': '5e',
+    'fr-mul': '4e', 'fr-pb': '4e', 'fr-prio': '4e', 'fr-reste': '4e',
+    // Puissances
+    'pw-calc': '4e', 'pw-10': '4e', 'pw-sci': '4e', 'pw-ctx': '4e', 'pw-prefix': '4e', 'pw-cmp': '4e', 'pw-quot': '4e', 'pw-dec': '4e',
+    // Arithmétique
+    'ar-div': '6e', 'ar-crit': '6e', 'ar-eucl': '6e', 'ar-prime': '5e', 'ar-vf': '5e', 'ar-ndiv': '5e', 'ar-dec': '4e', 'ar-pb': '3e',
+    // Calcul littéral
+    'li-sub': { 1: '5e', 2: '4e' }, 'li-model': '5e', 'li-red': '4e', 'li-prod': '4e', 'li-dev': { 1: '4e', 3: '3e' },
+    'li-fac': { 2: '4e', 3: '3e' }, 'li-prog': '4e', 'li-astuce': '3e', 'li-vf': '3e',
+    // Équations
+    'eq-test': '5e', 'eq-1': '4e', 'eq-2': '4e', 'eq-3': '4e', 'eq-frac': '4e', 'eq-model': '4e', 'eq-dist': '4e', 'eq-pb': '4e', 'eq-4': '3e', 'eq-nsol': '3e',
+    // Proportionnalité et pourcentages
+    'pr-4e': '6e', 'pr-tab': '6e', 'pr-recette': '6e', 'pr-pct-of': '6e', 'pr-taux': '5e', 'pr-ratio': '5e', 'pr-cmp': '5e',
+    'pr-evol': '4e', 'pr-coef': '3e', 'pr-init': '3e', 'pr-succ': '3e',
+    // Fonctions (3e)
+    'fo-img': '3e', 'fo-ant': '3e', 'fo-tab': '3e', 'fo-graph': '3e', 'fo-type': '3e', 'fo-expr': '3e', 'fo-ctx': '3e', 'fo-coef': '3e', 'fo-cmp': '3e', 'fo-trad': '3e', 'fo-pt': '3e',
+    // Statistiques
+    'st-bar': '6e', 'st-moy': '5e', 'st-freq': '5e', 'st-circ': '5e', 'st-med': '4e', 'st-pond': '4e', 'st-need': '4e', 'st-ajout': '4e', 'st-vf': '4e', 'st-etd': '3e',
+    // Probabilités
+    'pb-urne': '5e', 'pb-de': '5e', 'pb-qcm': '5e', 'pb-mot': '5e', 'pb-freq': '5e', 'pb-equi': '5e', 'pb-contr': '4e', 'pb-inv': '4e', 'pb-2': '3e',
+    // Aires, périmètres et volumes
+    'ar-plane': '6e', 'ar-inv': '6e', 'ar-vol': { 1: '6e', 2: '4e', 3: '5e' }, 'ar-prisme': '5e', 'ar-comp': '5e', 'ar-litre': '5e', 'ar-agr': '3e', 'ar-sph': '3e',
+    // Conversions et vitesses
+    'cv-len': '6e', 'cv-dur': '6e', 'cv-hor': '6e', 'cv-cont': '6e', 'cv-ech': '5e', 'cv-vit': '4e', 'cv-debit': '4e', 'cv-allure': '4e', 'cv-mv': '3e',
+    // Pythagore (4e)
+    'py-hyp': '4e', 'py-arr': '4e', 'py-rec': '4e', 'py-ctx': '4e', 'py-diag': '4e', 'py-terr': '4e', 'py-iso': '4e', 'py-cadre': '4e',
+    // Thalès
+    'th-calc': '4e', 'th-seg': '4e', 'th-red': '4e', 'th-ctx': '4e', 'th-pap': '3e', 'th-rec': '3e', 'th-pap2': '3e', 'th-rec2': '3e',
+    // Trigonométrie (3e)
+    'tr-form': '3e', 'tr-side': '3e', 'tr-angle': '3e', 'tr-ctx': '3e', 'tr-choix': '3e', 'tr-hyp': '3e', 'tr-haut': '3e', 'tr-val': '3e',
+    // Angles et triangles
+    'an-nat': '6e', 'an-sum': '5e', 'an-tri': '5e', 'an-par': '5e', 'an-comp': '5e', 'an-rect': '5e', 'an-para': '5e', 'an-poly': '3e',
+    // Programmes en blocs
+    'al-calc': '6e', 'al-loop': '6e', 'al-xy': '5e', 'al-var': '4e', 'al-cond': '4e', 'al-until': '4e', 'al-inv': '4e', 'al-reste': '4e',
+    // Transformations et repérage
+    'tf-sym': '5e', 'tf-trans': '4e', 'tf-rot': '4e', 'tf-mil': '4e', 'tf-pave': '4e', 'tf-dist': '3e', 'tf-homo': '3e', 'tf-homo-k': '3e', 'tf-prop': '3e'
+  };
+  const ORDER = ['6e', '5e', '4e', '3e'];
+  for (const no of B.NOTIONS) for (const g of no.gens) if (g.cls === undefined && CLASSES[g.id] !== undefined) g.cls = CLASSES[g.id];
+
+  /* Classe d'un générateur à un niveau de difficulté donné */
+  function clsOf(g, L) {
+    if (typeof g.cls === 'string') return g.cls;
+    if (!g.cls) return null;
+    let c = null; for (const k of [1, 2, 3, 4]) { if (g.cls[k]) c = g.cls[k]; if (k === L) break; }
+    return c || g.cls[Object.keys(g.cls).sort()[0]];
+  }
+  /* Classes retenues : la classe choisie, et éventuellement les précédentes */
+  function allowed(classe, cumul) { const i = ORDER.indexOf(classe); return i < 0 ? null : cumul ? ORDER.slice(0, i + 1) : [classe]; }
+  function hasGens(no, list) { return no.gens.some(g => g.lv.some(L => list.includes(clsOf(g, L)))); }
+  /* Applique le choix de l'élève à toute la banque : séries, révision du jour */
+  function setClasse(classe, cumul) {
+    const list = allowed(classe, cumul);
+    B.setFilter(list ? (g, L) => list.includes(clsOf(g, L)) : null);
+    return list;
+  }
+  function notionsFor(classe, cumul) { const list = allowed(classe, cumul); return list ? B.NOTIONS.filter(no => hasGens(no, list)) : B.NOTIONS.slice(); }
+  function count(classe, cumul) { const list = allowed(classe, cumul); let k = 0; for (const no of B.NOTIONS) for (const g of no.gens) if (!list || g.lv.some(L => list.includes(clsOf(g, L)))) k++; return k; }
+
+  B.CLASSES = ORDER; B.clsOf = clsOf; B.setClasse = setClasse; B.notionsFor = notionsFor; B.countFor = count;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* =====================================================================
    Cap Brevet – examen blanc de raisonnement et résolution de problèmes
    (partie 2 du DNB : 1 h 40, 14 points, calculatrice autorisée).
    Un sujet = 6 exercices indépendants tirés parmi des variantes
@@ -3198,7 +3421,7 @@ details.calc output{display:block;min-height:1.6em}
   const LVN = ['Non commencé', 'Novice', 'Débrouillé(e)', 'Averti(e)', 'Expert(e)'];
   const RULES = ['8 bonnes réponses sur les 10 dernières', '8 bonnes réponses sur les 10 dernières, avec au plus 2 indices en tout', '8 bonnes réponses sur les 10 dernières, sans indice', '8 bonnes réponses sur les 10 dernières, chronomètre lancé'];
   const MAXH = [3, 3, 2, 1, 0];
-  const PRIORITY = ['frac', 'eq', 'prop', 'calc', 'litt', 'pyth', 'fonc', 'stat', 'proba', 'pui', 'aire', 'conv', 'thales', 'trigo', 'transfo', 'arith', 'angles', 'algo'];
+  const PRIORITY = ['frac', 'eq', 'prop', 'calc', 'deci', 'litt', 'pyth', 'fonc', 'stat', 'proba', 'pui', 'aire', 'conv', 'thales', 'trigo', 'transfo', 'arith', 'angles', 'algo'];
   const BREVET = new Date('2027-06-24T08:00:00');
   const KEY = 'capbrevet.v1';
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -3212,10 +3435,21 @@ details.calc output{display:block;min-height:1.6em}
   function load() { try { const raw = localStorage.getItem(KEY); if (raw) DB = JSON.parse(raw); } catch (e) { storageOK = false; } if (!DB.profiles) DB = { v: 1, cur: null, profiles: {} }; }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(DB)); storageOK = true; markSaved(); } catch (e) { storageOK = false; } }
   const P = () => DB.profiles[DB.cur];
-  function newProfile(pseudo) {
+  function newProfile(pseudo, classe) {
     const id = 'p' + Date.now().toString(36);
-    DB.profiles[id] = { pseudo, created: Date.now(), xp: 0, streak: { n: 0, last: '' }, days: {}, notions: {}, exams: [], cur: null, settings: { tiers: false } };
+    DB.profiles[id] = { pseudo, created: Date.now(), xp: 0, streak: { n: 0, last: '' }, days: {}, notions: {}, exams: [], cur: null, settings: { tiers: false }, classe: classe || null, cumul: false };
     DB.cur = id; save();
+  }
+  /* ---------- Classe choisie (6e, 5e, 4e, 3e ou tout le programme) ---------- */
+  const CLS_NAME = { '6e': 'Sixième', '5e': 'Cinquième', '4e': 'Quatrième', '3e': 'Troisième' };
+  const applyClasse = () => { const p = P(); BANK.setClasse(p.classe || null, !!p.cumul); };
+  const NOS = () => { const p = P(); return BANK.notionsFor(p.classe || null, !!p.cumul); };
+  const prio = () => { const ids = NOS().map(x => x.id); return [...PRIORITY, ...ids.filter(id => !PRIORITY.includes(id))].filter(id => ids.includes(id)); };
+  const clsLabel = p => p.classe ? `le programme de ${p.classe}${p.cumul && p.classe !== '6e' ? ' et des classes d’avant' : ''}` : 'tout le programme du collège (brevet)';
+  function classPicker(p, compact) {
+    const opts = [...BANK.CLASSES.map(c => [c, c]), ['', compact ? 'Tout' : 'Tout le programme (brevet)']];
+    return `<div class="row small" role="group" aria-label="Choisir ma classe"${compact ? ' style="margin-top:8px"' : ''}>${opts.map(([c, l]) => `<button class="chip ${(p.classe || '') === c ? 'on' : ''}" data-act="classe" data-c="${c}" aria-pressed="${(p.classe || '') === c}">${l}</button>`).join('')}</div>
+      ${p.classe && p.classe !== '6e' ? `<label class="row small"><input type="checkbox" data-act="cumul" ${p.cumul ? 'checked' : ''}> <span>Revoir aussi les notions des classes d’avant</span></label>` : ''}`;
   }
   function NS(id) { const p = P(); return (p.notions[id] ||= { L: 1, hist: [], val: false, seen: {}, last: 0, tot: 0, ok: 0, fragile: false, okRun: 0 }); }
 
@@ -3253,10 +3487,10 @@ details.calc output{display:block;min-height:1.6em}
   function newSeries(mode, notion, L) {
     const p = P(); let list = [];
     if (mode === 'daily') {
-      const worked = BANK.NOTIONS.filter(x => p.notions[x.id] && p.notions[x.id].tot).map(x => x.id);
+      const worked = NOS().filter(x => p.notions[x.id] && p.notions[x.id].tot).map(x => x.id);
       const score = id => { const s = p.notions[id]; const days = (Date.now() - s.last) / 864e5; return (isWeak(id) ? 5 : 0) + Math.min(days, 10) + (s.val ? 0 : 1) + Math.random(); };
       let ids = worked.sort((a, b) => score(b) - score(a)).slice(0, 4);
-      for (const id of PRIORITY) { if (ids.length >= 4) break; if (!ids.includes(id)) ids.push(id); }
+      for (const id of prio()) { if (ids.length >= 4) break; if (!ids.includes(id)) ids.push(id); }
       const order = []; for (let i = 0; i < 6; i++) order.push(ids[i % ids.length]);
       list = order.map(id => BANK.draw(id, Math.min(Math.max(levelOf(id), 1), 3), NS(id).seen));
     } else {
@@ -3289,13 +3523,16 @@ details.calc output{display:block;min-height:1.6em}
   /* ---------- Écran : profil ---------- */
   function scrWelcome() {
     const list = Object.entries(DB.profiles);
-    return `<div class="wrap narrow"><section class="hero pop"><p class="eyebrow">Cap Brevet · mathématiques</p><h1>Révise le brevet à ton rythme</h1>
-      <p>Des exercices qui changent à chaque fois, une correction immédiate et des examens blancs chronométrés comme le jour J.</p></section>
+    return `<div class="wrap narrow"><section class="hero pop"><p class="eyebrow">Cap Brevet · mathématiques</p><h1>Révise les maths du collège à ton rythme</h1>
+      <p>De la 6e à la 3e : des exercices qui changent à chaque fois, une correction immédiate et des examens blancs chronométrés comme le jour J du brevet.</p></section>
       ${list.length ? `<section class="card"><h3>Choisis ton profil</h3><ul class="list">${list.map(([id, p]) => `<li><button class="rowbtn" data-act="pickProfile" data-id="${id}"><span class="t"><b>${esc(p.pseudo)}</b><span class="small muted">${p.xp} points d'expérience</span></span></button></li>`).join('')}</ul></section>` : ''}
       <section class="card"><h3>${list.length ? 'Nouveau profil' : 'Crée ton profil'}</h3>
         <form id="pform" class="col"><label for="pseudo" class="eyebrow">Ton pseudo</label>
         <input id="pseudo" class="mathin" maxlength="20" autocomplete="off" placeholder="Par exemple : Comète" required>
         <p class="notice small">Choisis un pseudo qui ne permet pas de te reconnaître. N'écris ni ton prénom, ni ton nom.</p>
+        <label for="pclasse" class="eyebrow">Ta classe</label>
+        <select id="pclasse" class="mathin"><option value="">Tout le programme du collège (je prépare le brevet)</option>${BANK.CLASSES.map(c => `<option value="${c}">${c} : seulement les notions de ${c}</option>`).join('')}</select>
+        <p class="small muted">Tu pourras changer de classe à tout moment.</p>
         <p class="small" id="pwarn" role="alert" style="color:var(--ko)"></p>
         <button class="btn primary" type="submit">Commencer</button></form>
         <p class="small muted">Tes réponses et tes progrès restent sur cet appareil. Rien n'est envoyé sur Internet. <a href="#confidentialite">Confidentialité</a></p></section>
@@ -3307,32 +3544,38 @@ details.calc output{display:block;min-height:1.6em}
     const p = P(); const weekAgo = Date.now() - 7 * 864e5;
     const weekQ = Object.entries(p.days).filter(([d]) => new Date(d).getTime() > weekAgo).reduce((s, [, c]) => s + c, 0);
     const weekExam = p.exams.some(e => e.date > weekAgo);
-    const weak = BANK.NOTIONS.filter(x => isWeak(x.id)).slice(0, 3);
-    const started = BANK.NOTIONS.filter(x => p.notions[x.id] && p.notions[x.id].tot).sort((a, b) => p.notions[b.id].last - p.notions[a.id].last)[0];
-    const nextNew = BANK.NOTIONS.find(x => PRIORITY.indexOf(x.id) === PRIORITY.findIndex(id => !(p.notions[id] && p.notions[id].tot)));
+    const nos = NOS(), order = prio(), cl = p.classe && p.classe !== '3e' ? p.classe : null;
+    const weak = nos.filter(x => isWeak(x.id)).slice(0, 3);
+    const started = nos.filter(x => p.notions[x.id] && p.notions[x.id].tot).sort((a, b) => p.notions[b.id].last - p.notions[a.id].last)[0];
+    const nextId = order.find(id => !(p.notions[id] && p.notions[id].tot)), nextNew = nextId && BANK.byId[nextId];
+    const firsts = order.slice(0, 4).map(id => BANK.byId[id].name.toLowerCase());
     return `<div class="wrap">
     <section class="hero pop"><p class="eyebrow">Bonjour ${esc(p.pseudo)}</p>
-      <div class="row" style="align-items:flex-end;gap:14px"><span class="big num">J-${daysTo()}</span><h1 style="font-size:1.3rem;padding-bottom:4px">avant le brevet</h1></div>
-      <p class="small" style="opacity:.85">Date indicative : fin juin 2027, à confirmer par le calendrier officiel.</p>
+      ${cl ? `<div class="row" style="align-items:flex-end;gap:14px"><span class="big num">${cl}</span><h1 style="font-size:1.3rem;padding-bottom:4px">Mes révisions de ${CLS_NAME[cl].toLowerCase()}</h1></div>
+      <p class="small" style="opacity:.85">${nos.length} notions et ${BANK.countFor(p.classe, !!p.cumul)} modèles d’exercices pour ${clsLabel(p)}.</p>` : `<div class="row" style="align-items:flex-end;gap:14px"><span class="big num">J-${daysTo()}</span><h1 style="font-size:1.3rem;padding-bottom:4px">avant le brevet</h1></div>
+      <p class="small" style="opacity:.85">Date indicative : fin juin 2027, à confirmer par le calendrier officiel.${p.classe ? ` Révisions : ${clsLabel(p)}.` : ''}</p>`}
       <div class="stats"><div class="stat"><b class="num">${p.streak.last && dayDiff(p.streak.last, today()) <= 1 ? p.streak.n : 0} jour${p.streak.n > 1 ? 's' : ''}</b>de révision d'affilée</div><div class="stat"><b class="num">${n(p.xp)}</b>points d'expérience</div><div class="stat"><b class="num">${weekQ}</b>questions cette semaine</div></div></section>
+    <section class="card"><p class="eyebrow">Ma classe</p><h3>Je révise ${clsLabel(p)}</h3>${classPicker(p)}
+      <p class="small muted">Les exercices, la révision du jour et la carte des progrès suivent ce choix. Les examens blancs du brevet portent toujours sur tout le programme.</p></section>
     <section class="card daily"><p class="eyebrow">Révision du jour</p><h2>6 questions, environ 10 minutes</h2>
-      <p class="muted">${Object.keys(p.notions).length ? 'Choisies parmi tes notions à consolider et celles que tu n’as pas revues depuis longtemps.' : 'Pour commencer : fractions, équations, pourcentages et nombres relatifs.'}</p>
+      <p class="muted">${Object.keys(p.notions).length ? 'Choisies parmi tes notions à consolider et celles que tu n’as pas revues depuis longtemps.' : `Pour commencer : ${firsts.join(', ').replace(/, ([^,]*)$/, ' et $1')}.`}</p>
       <a class="btn sun block" href="#serie" data-act="daily">Commencer la révision du jour</a></section>
     <div class="grid2">
       <section class="card"><h3>${weak.length ? 'Notions à renforcer' : 'Pour continuer'}</h3><ul class="list">
         ${(weak.length ? weak : [started, nextNew].filter(Boolean)).filter((x, i, a) => a.indexOf(x) === i).map(no => `<li><a class="rowbtn" href="#entrainer" data-act="notion" data-id="${no.id}"><span class="t"><b>${no.name}</b><span class="small muted">${p.notions[no.id] && p.notions[no.id].tot ? `${recent(no.id)} justes sur les ${p.notions[no.id].hist.length} dernières` : 'Pas encore commencé'}</span></span>${lvChip(levelOf(no.id), p.notions[no.id] && p.notions[no.id].val)}</a></li>`).join('') || '<li class="muted">Lance ta première révision !</li>'}
       </ul></section>
-      <section class="card exam-card"><p class="eyebrow">Objectif de la semaine</p><h3>${weekExam ? '✓ Examen blanc fait cette semaine' : 'Faire un examen blanc d’automatismes'}</h3><p class="muted">15 questions en 20 minutes, sans calculatrice, sur 6 points.</p><a class="btn" href="#brevet">Voir les examens blancs</a></section>
+      ${cl ? `<section class="card exam-card"><p class="eyebrow">Plus tard, le brevet</p><h3>Examens blancs du brevet</h3><p class="muted">Ils portent sur tout le programme du collège, de la 6e à la 3e. Tu peux les essayer quand tu veux.</p><a class="btn" href="#brevet">Voir les examens blancs</a></section>` : `<section class="card exam-card"><p class="eyebrow">Objectif de la semaine</p><h3>${weekExam ? '✓ Examen blanc fait cette semaine' : 'Faire un examen blanc d’automatismes'}</h3><p class="muted">15 questions en 20 minutes, sans calculatrice, sur 6 points.</p><a class="btn" href="#brevet">Voir les examens blancs</a></section>`}
     </div></div>`;
   }
 
   /* ---------- Écran : s'entraîner ---------- */
   function scrTrain() {
-    const p = P(); const no = BANK.byId[S.notion] || BANK.NOTIONS[0]; const st = p.notions[no.id];
+    const p = P(), nos = NOS(); if (!nos.some(x => x.id === S.notion)) { S.notion = nos[0].id; S.pickL = null; }
+    const no = BANK.byId[S.notion]; const st = p.notions[no.id];
     const L = st ? st.L : 1, h = st ? st.hist : [], good = h.filter(x => x.ok).length;
     const pickL = Math.min(S.pickL || L, L);
     const detail = `<section class="card detail pop" id="detail" aria-live="polite">
-      <p class="eyebrow">${BANK.DOMS[no.dom]} · ${no.cls}</p><h2>${no.name}</h2>
+      <p class="eyebrow">${BANK.DOMS[no.dom]} · ${p.classe ? `questions de ${p.classe}${p.cumul && p.classe !== '6e' ? ' et d’avant' : ''}` : no.cls}</p><h2>${no.name}</h2>
       <div class="ladder">${[1, 2, 3, 4].map(k => `<div class="step ${k < L || (k === 4 && st && st.val) ? 'done' : ''} ${k === L && !(st && st.val) ? 'cur' : ''}"><span class="ico">${k < L || (k === 4 && st && st.val) ? '✓' : k}</span><b>${LVN[k]}</b></div>`).join('')}</div>
       <div><div class="row small"><span>${st && st.val ? 'Notion validée. Continue à la réviser de temps en temps.' : `Niveau ${LVN[L]} : <b class="num">${good} bonne${good > 1 ? 's' : ''} réponse${good > 1 ? 's' : ''}</b> sur les ${h.length} dernières`}</span></div>
       <div class="bar" style="margin-top:6px" role="img" aria-label="${good} sur 10"><span style="width:${good * 10}%"></span></div>
@@ -3347,8 +3590,8 @@ details.calc output{display:block;min-height:1.6em}
       <p class="small muted">${MAXH[pickL] ? `Au niveau ${LVN[pickL]} : ${MAXH[pickL]} indice${MAXH[pickL] > 1 ? 's' : ''} par question.` : 'Au niveau Expert(e) : pas d’indice, chronomètre lancé, comme à l’examen.'}${pickL >= 3 ? ' Calculatrice autorisée seulement quand la question l’indique.' : ''}</p>
     </section>`;
     const doms = Object.keys(BANK.DOMS);
-    return `<div class="wrap"><div><p class="eyebrow">S'entraîner</p><h1>Choisis une notion</h1></div>
-    <div class="train"><div class="col">${doms.map(d => `<section class="card"><h3>${BANK.DOMS[d]}</h3><ul class="list">${BANK.NOTIONS.filter(x => x.dom === d).map(it => `<li><button class="rowbtn" data-act="notion" data-id="${it.id}" aria-pressed="${it.id === no.id}"><span class="t"><b>${it.name}</b>${isWeak(it.id) ? '<span class="small" style="color:var(--ko)">À renforcer</span>' : ''}</span>${lvChip(levelOf(it.id), p.notions[it.id] && p.notions[it.id].val)}</button></li>`).join('')}</ul></section>`).join('')}</div>
+    return `<div class="wrap"><div><p class="eyebrow">S'entraîner · ${clsLabel(p)}</p><h1>Choisis une notion</h1>${classPicker(p, true)}</div>
+    <div class="train"><div class="col">${doms.filter(d => nos.some(x => x.dom === d)).map(d => `<section class="card"><h3>${BANK.DOMS[d]}</h3><ul class="list">${nos.filter(x => x.dom === d).map(it => `<li><button class="rowbtn" data-act="notion" data-id="${it.id}" aria-pressed="${it.id === no.id}"><span class="t"><b>${it.name}</b>${isWeak(it.id) ? '<span class="small" style="color:var(--ko)">À renforcer</span>' : ''}</span>${lvChip(levelOf(it.id), p.notions[it.id] && p.notions[it.id].val)}</button></li>`).join('')}</ul></section>`).join('')}</div>
     ${detail}</div></div>`;
   }
 
@@ -3556,7 +3799,7 @@ details.calc output{display:block;min-height:1.6em}
   function scrBrevet() {
     const p = P(), c = p.cur;
     const last = p.exams.slice(-3).reverse();
-    return `<div class="wrap"><div><p class="eyebrow">Brevet blanc</p><h1>Conditions d'examen</h1><p class="muted">Pas d'aide, pas de correction avant la fin. Le temps continue de s'écouler si tu quittes l'application.</p></div>
+    return `<div class="wrap"><div><p class="eyebrow">Brevet blanc</p><h1>Conditions d'examen</h1><p class="muted">Pas d'aide, pas de correction avant la fin. Le temps continue de s'écouler si tu quittes l'application.</p>${p.classe && p.classe !== '3e' ? `<p class="notice small">Les examens blancs portent sur tout le programme du collège, pas seulement sur la ${p.classe}. Certaines questions te sembleront nouvelles : c'est normal.</p>` : ''}</div>
     ${c ? `<div class="notice"><b>Épreuve en cours :</b> il reste <b class="num">${clock(c.end - Date.now())}</b>. <a href="#${c.type === 'pb' ? 'examen-pb' : 'examen'}">Reprendre l'épreuve</a></div>` : ''}
     <div class="grid2">
       <section class="card exam-card"><p class="eyebrow">Partie 1</p><h2>Automatismes</h2>
@@ -3712,8 +3955,8 @@ details.calc output{display:block;min-height:1.6em}
           ${ex.map((e, i) => `<circle cx="${px(i)}" cy="${py(e.score)}" r="${i === ex.length - 1 ? 5 : 3.5}" fill="${i === ex.length - 1 ? 'var(--sun)' : 'var(--accent)'}" stroke="var(--surface)" stroke-width="1.5"/>`).join('')}
           <text x="${px(ex.length - 1)}" y="${py(ex[ex.length - 1].score) - 10}" text-anchor="middle" style="fill:var(--ink);font-weight:700">${fmt(ex[ex.length - 1].score)}</text></svg>` : '<p class="muted small">Aucun examen blanc pour l’instant.</p>'}</section>
     </div>
-    <section class="card"><h3>Carte des notions</h3><div class="legend">${[1, 2, 3, 4].map(l => lvChip(l)).join('')}<span>Fond rosé : à renforcer</span></div>
-      ${Object.keys(BANK.DOMS).map(d => `<div><p class="small muted" style="margin:6px 0">${BANK.DOMS[d]}</p><div class="map">${BANK.NOTIONS.filter(x => x.dom === d).map(it => { const st = p.notions[it.id]; return `<button class="tile ${isWeak(it.id) ? 'weak' : ''}" data-l="${levelOf(it.id)}" data-act="notion" data-id="${it.id}" data-go="entrainer"><b>${it.name}</b>${lvChip(levelOf(it.id), st && st.val)}<span class="small muted num">${st && st.tot ? `${st.hist.filter(x => x.ok).length} / ${st.hist.length} récentes` : 'Pas commencé'}</span></button>`; }).join('')}</div></div>`).join('')}
+    <section class="card"><h3>Carte des notions</h3><p class="small muted">Notions affichées : ${clsLabel(p)}. <a href="#reglages">Changer de classe</a></p><div class="legend">${[1, 2, 3, 4].map(l => lvChip(l)).join('')}<span>Fond rosé : à renforcer</span></div>
+      ${Object.keys(BANK.DOMS).filter(d => NOS().some(x => x.dom === d)).map(d => `<div><p class="small muted" style="margin:6px 0">${BANK.DOMS[d]}</p><div class="map">${NOS().filter(x => x.dom === d).map(it => { const st = p.notions[it.id]; return `<button class="tile ${isWeak(it.id) ? 'weak' : ''}" data-l="${levelOf(it.id)}" data-act="notion" data-id="${it.id}" data-go="entrainer"><b>${it.name}</b>${lvChip(levelOf(it.id), st && st.val)}<span class="small muted num">${st && st.tot ? `${st.hist.filter(x => x.ok).length} / ${st.hist.length} récentes` : 'Pas commencé'}</span></button>`; }).join('')}</div></div>`).join('')}
     </section>
     ${p.exams.length ? `<section class="card"><h3>Historique des examens blancs</h3><div class="tbl"><table class="res-table"><thead><tr><th>Date</th><th>Épreuve</th><th>Note</th><th></th></tr></thead><tbody>${p.exams.map((e, i) => ({ e, i })).reverse().map(({ e, i }) => `<tr><td class="num">${new Date(e.date).toLocaleDateString('fr-FR')}</td><td>${{ auto: 'Automatismes', pb: 'Problèmes', full: 'Brevet complet' }[e.type]}</td><td class="num"><b>${fmt(e.score)} / ${e.max}</b></td><td><a href="#copie" data-act="copy" data-i="${i}">Voir la copie</a></td></tr>`).join('')}</tbody></table></div></section>` : ''}
     </div>`;
@@ -3726,6 +3969,7 @@ details.calc output{display:block;min-height:1.6em}
     return `<div class="wrap narrow"><div><p class="eyebrow">Réglages</p><h1>Mon profil</h1></div>
     <section class="card"><h3>Profil</h3><p>Pseudo : <b>${esc(p.pseudo)}</b> · créé le ${new Date(p.created).toLocaleDateString('fr-FR')}</p>
       <div class="row"><button class="btn" data-act="switchProfile">Changer de profil</button></div></section>
+    <section class="card"><h3>Ma classe</h3><p class="small muted">Choisis ta classe pour ne réviser que ses notions, ou « Tout le programme » pour préparer le brevet. Tes progrès sont gardés quand tu changes.</p>${classPicker(p)}</section>
     <section class="card"><h3>Sauvegarde et changement d'appareil</h3>
       <p class="small muted">Tes progrès sont enregistrés dans ce navigateur. Pour les garder en sécurité ou les retrouver sur un autre appareil, copie ton code de sauvegarde et colle-le de l'autre côté. Pense à le faire de temps en temps.</p>
       <div class="row"><button class="btn primary" data-act="export">Copier mon code de sauvegarde</button></div>
@@ -3764,7 +4008,7 @@ details.calc output{display:block;min-height:1.6em}
   function render(keep) {
     let r = route();
     if (!DB.cur || !P()) { document.body.classList.remove('exam'); document.body.classList.add('noprofile'); view.innerHTML = r === 'confidentialite' ? scrPrivacy() : scrWelcome(); bindForm(); return; }
-    document.body.classList.remove('noprofile');
+    document.body.classList.remove('noprofile'); applyClasse();
     const c = P().cur;
     if (c && Date.now() >= c.end) { if (c.type === 'pb') submitExamPb(true); else submitExam(true); return; }
     const er = c ? (c.type === 'pb' ? 'examen-pb' : 'examen') : null;
@@ -3782,7 +4026,7 @@ details.calc output{display:block;min-height:1.6em}
     const f = document.getElementById('pform'); if (!f) return;
     const inpt = document.getElementById('pseudo'), warn = document.getElementById('pwarn');
     inpt.addEventListener('input', () => { warn.textContent = /^[A-ZÀ-Ý][a-zà-ÿ]+[\s-]+[A-ZÀ-Ý][a-zà-ÿ]+$/.test(inpt.value.trim()) ? 'Ce pseudo ressemble à un prénom suivi d’un nom. Choisis plutôt un surnom.' : ''; });
-    f.addEventListener('submit', e => { e.preventDefault(); const v = inpt.value.trim().slice(0, 20); if (!v) return; newProfile(v); location.hash = 'accueil'; render(); });
+    f.addEventListener('submit', e => { e.preventDefault(); const v = inpt.value.trim().slice(0, 20); if (!v) return; newProfile(v, document.getElementById('pclasse').value); location.hash = 'accueil'; render(); });
   }
   window.addEventListener('hashchange', () => render());
   window.addEventListener('pagehide', () => { if (DB.cur) save(); });
@@ -3859,6 +4103,8 @@ details.calc output{display:block;min-height:1.6em}
       case 'export': { const code = exportCode(); S.expMsg = 'Code copié. Colle-le dans un message ou un fichier pour le garder.'; try { navigator.clipboard.writeText(code).catch(() => { S.expMsg = 'Sélectionne le code ci-dessous et copie-le.'; render(true); }); } catch (_) { S.expMsg = 'Sélectionne le code ci-dessous et copie-le.'; } render(true); break; }
       case 'import': { try { const o = JSON.parse(decodeURIComponent(escape(atob(S.imp.trim())))); if (o.app !== 'capbrevet' || !o.profile) throw 0; const id = 'p' + Date.now().toString(36); o.profile.cur = null; DB.profiles[id] = o.profile; DB.cur = id; save(); S.imp = ''; S.impMsg = `Sauvegarde de « ${esc(o.profile.pseudo)} » restaurée.`; } catch (err) { S.impMsg = 'Ce code n’est pas valide. Vérifie que tu l’as copié en entier.'; } render(true); break; }
       case 'tiers': p.settings.tiers = b.checked; save(); break;
+      case 'classe': p.classe = b.dataset.c || null; save(); render(true); break;
+      case 'cumul': p.cumul = b.checked; save(); render(true); break;
       case 'delAsk': S.del = true; render(true); break;
       case 'delNo': S.del = false; render(true); break;
       case 'delYes': delete DB.profiles[DB.cur]; DB.cur = null; S.del = false; save(); location.hash = 'accueil'; render(); break;

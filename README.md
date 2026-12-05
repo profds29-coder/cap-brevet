@@ -1,12 +1,13 @@
 # Cap Brevet Maths
 
-Application gratuite de révision des mathématiques pour le brevet des collèges (cycle 4).
+Application gratuite de révision des mathématiques du collège, de la 6e à la 3e, et de préparation au brevet.
 Elle marche sur téléphone et sur ordinateur, s'installe comme une appli et fonctionne **sans connexion** une fois ouverte une première fois.
 
 **Adresse :** https://profds29-coder.github.io/cap-brevet/
 
 ## Ce qu'on y trouve
-- 18 notions du programme, 156 modèles de questions tirées au hasard, 4 niveaux par notion.
+- 19 notions du programme, 166 modèles de questions tirées au hasard, 4 niveaux par notion.
+- Le choix de la classe (6e, 5e, 4e, 3e ou tout le programme) : l'élève ne révise que les notions de sa classe, avec l'option de revoir aussi celles des classes d'avant.
 - La révision du jour (6 questions).
 - L'épreuve d'automatismes : 15 questions, 20 minutes, sur 6 points.
 - L'épreuve de problèmes : 1 h 40, sur 14 points, avec erreur reportée.
@@ -24,7 +25,8 @@ Pour changer d'appareil ou par sécurité, utiliser **Réglages → Code de sauv
 - **Ordinateur (Chrome ou Edge)** : icône d'installation à droite de la barre d'adresse.
 
 ## Pour la personne qui modifie le code
-- Le code est dans `src/` : `moteur.js` (correction), `notions.js` (questions), `banque-plus.js` (questions ajoutées chaque semaine), `problemes.js` (épreuve de problèmes), `problemes-plus.js` (exercices ajoutés chaque semaine), `app.js` (écrans), `style.css` et `extra.css`.
+- Le code est dans `src/` : `moteur.js` (correction), `notions.js` (questions), `banque-plus.js` (questions ajoutées chaque semaine), `niveaux.js` (questions de 6e et classe de chaque modèle de question), `problemes.js` (épreuve de problèmes), `problemes-plus.js` (exercices ajoutés chaque semaine), `app.js` (écrans), `style.css` et `extra.css`.
 - `sh build.sh` reconstruit le dossier `docs/`, qui est le site publié par GitHub Pages (avec le fichier `sw.js` qui garde l'appli hors connexion ; sa version change toute seule à chaque construction).
-- Tests : `node tests/test-moteur.js`, `node tests/test-banque.js`, `node tests/test-problemes.js`.
+- Tests : `node tests/test-moteur.js`, `node tests/test-banque.js`, `node tests/test-problemes.js`, `node tests/test-niveaux.js`.
+- Chaque nouveau modèle de question doit avoir une classe : un champ `cls: '4e'` (ou `cls: { 1: '4e', 3: '3e' }` selon le niveau), ou une ligne dans le tableau `CLASSES` de `src/niveaux.js`. `test-niveaux.js` le vérifie.
 - Polices libres (SIL Open Font License) copiées dans `pwa/fonts/` : Atkinson Hyperlegible et Bricolage Grotesque.
