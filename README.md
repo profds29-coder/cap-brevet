@@ -6,12 +6,12 @@ Elle marche sur téléphone et sur ordinateur, s'installe comme une appli et fon
 **Adresse :** https://profds29-coder.github.io/cap-brevet/
 
 ## Ce qu'on y trouve
-- 19 notions du programme, 166 modèles de questions tirées au hasard, 4 niveaux par notion.
+- 19 notions du programme, 193 modèles de questions tirées au hasard, 4 niveaux par notion.
 - Le choix de la classe (6e, 5e, 4e, 3e ou tout le programme) : l'élève ne révise que les notions de sa classe, avec l'option de revoir aussi celles des classes d'avant.
 - La révision du jour (6 questions).
 - L'épreuve d'automatismes : 15 questions, 20 minutes, sur 6 points.
 - L'épreuve de problèmes : 1 h 40, sur 14 points, avec erreur reportée.
-  25 modèles d’exercices (géométrie, pourcentages, statistiques, fonctions, probabilités, tâche ouverte).
+  37 modèles d’exercices (géométrie, pourcentages, statistiques, fonctions, probabilités, tâche ouverte).
 - Le brevet blanc complet sur 20, avec option tiers-temps.
 - Les progrès par notion.
 

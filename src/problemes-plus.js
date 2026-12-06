@@ -11,6 +11,7 @@
   'use strict';
   const { R, pick, shuffle, roundTo } = G.M;
   const B = G.BANK, PB = G.PB, { n, F, a } = B;
+  const sup = e => `<sup>${e}</sup>`;
   const M_ = s => `<span class="math">${s}</span>`;
   const PROP_GEO = ['Théorème de Pythagore', 'Réciproque du théorème de Pythagore', 'Théorème de Thalès', 'Réciproque du théorème de Thalès', 'Cosinus d’un angle aigu', 'Sinus d’un angle aigu', 'Tangente d’un angle aigu'];
   function addEx(slot, gens) {
@@ -200,4 +201,191 @@
   addEx('Fonctions', [foncTaxi, foncRect]);
   addEx('Probabilités', [probaDes, probaCartes]);
   addEx('Tâche ouverte', [openPiscine, openGouter]);
+
+  /* =====================================================================
+     Semaine du 6 décembre 2026
+     ===================================================================== */
+
+  /* ---------------- Géométrie (3,5 points) ---------------- */
+  function geoPhare() {
+    const d = R(30, 120), ang = R(20, 55), t = Math.tan(ang * Math.PI / 180), h = d * t, D = Math.sqrt(d * d + h * h);
+    return { id: 'geo-ph', title: 'Géométrie : la hauteur du phare', pts: 3.5, dom: 'eg',
+      intro: `Un bateau B se trouve à <b>${d} m</b> du pied P d’un phare vertical. Depuis le bateau, on voit le sommet S du phare sous un angle de <b>${ang}°</b> avec l’horizontale. Le triangle SPB est rectangle en P.${B.fig.rightTri('S', 'P', 'B', { QS: d + ' m', PQ: '?' }, 'S')}`,
+      parts: [
+        { id: 'p1', q: '1. Calculer la hauteur SP du phare, arrondie au mètre.', pts: { prop: .5, pose: .5, res: 1 },
+          prop: { choices: PROP_GEO, ok: [6] }, pose: { lead: 'SP =', exp: () => h, ans: `${d}*tan(${ang})`.replace(`tan(${ang})`, a(roundTo(t, 6))) },
+          res: { lead: 'SP ≈', exp: () => h, round: 0, unit: 'm', units: ['m', 'cm', 'km'], ans: a(roundTo(h, 0)) },
+          corr: `Dans le triangle SPB rectangle en P : tan(SB̂P) = SP ÷ PB, donc SP = ${d} × tan(${ang}°) ≈ ${n(roundTo(h, 0))} m.` },
+        { id: 'p2', q: '2. Calculer la distance SB entre le bateau et le sommet du phare, arrondie au mètre.', pts: { prop: .5, res: 1 },
+          prop: { choices: PROP_GEO, ok: [0, 4, 5] },
+          res: { lead: 'SB ≈', exp: V => Math.sqrt(d * d + V.p1 * V.p1), round: 0, unit: 'm', units: ['m', 'cm', 'km'], ans: a(roundTo(D, 0)) },
+          corr: `D’après le théorème de Pythagore : SB² = ${d}² + SP², donc SB ≈ ${n(roundTo(D, 0))} m. (On pouvait aussi utiliser le cosinus : SB = ${d} ÷ cos(${ang}°).)` }
+      ] };
+  }
+  function geoAgr() {
+    const [u, dd] = pick([[1, 2], [1, 3], [2, 3], [3, 4], [2, 5]]), c = 4 * R(2, 6), h = 3 * R(2, 6), V = c * c * h / 3, k = u / dd, v2 = V * k ** 3;
+    return { id: 'geo-ag', title: 'Géométrie : pyramide et réduction', pts: 3.5, dom: 'eg',
+      intro: `Une pyramide SABCD a pour base un carré ABCD de côté <b>${c} cm</b> et pour hauteur <b>${h} cm</b>. On la coupe par un plan parallèle à sa base : on obtient une petite pyramide, réduction de la grande de rapport <b>${F(u, dd)}</b>.`,
+      parts: [
+        { id: 'p1', q: '1. Calculer le volume de la grande pyramide.', pts: { pose: .5, res: 1 },
+          pose: { lead: 'V =', exp: () => V, ans: `${c}^2*${h}/3` },
+          res: { lead: 'V =', exp: () => V, unit: 'cm³', units: ['cm³', 'cm²', 'cm'], ans: String(V) },
+          corr: `V = aire de la base × hauteur ÷ 3 = ${c}² × ${h} ÷ 3 = ${V} cm³.` },
+        { id: 'p2', q: '2. Calculer la longueur du côté de la base de la petite pyramide.', pts: { res: .75 },
+          res: { lead: 'Côté =', exp: () => c * k, unit: 'cm', units: ['cm', 'cm²', 'cm³'], ans: a(c * k) },
+          corr: `Les longueurs sont multipliées par ${F(u, dd)} : ${c} × ${F(u, dd)} = ${n(c * k)} cm.` },
+        { id: 'p3', q: '3. Calculer le volume de la petite pyramide, arrondi au cm³.', pts: { res: 1.25 },
+          res: { lead: 'V′ ≈', exp: V0 => V0.p1 * k ** 3, round: 0, unit: 'cm³', units: ['cm³', 'cm²', 'cm'], ans: a(roundTo(v2, 0)) },
+          corr: `Dans une réduction de rapport k, les volumes sont multipliés par k³ = (${F(u, dd)})³ = ${F(u ** 3, dd ** 3)}. V′ = ${V} × ${F(u ** 3, dd ** 3)} ≈ ${n(roundTo(v2, 0))} cm³.` }
+      ] };
+  }
+
+  /* ---------------- Pourcentages (2,5 points) ---------------- */
+  function pctPop() {
+    const P = R(20, 90) * 100, t = pick([2, 3, 4, 5, 10]), k = 1 + t / 100, p1 = P * k, p2 = p1 * k, g = (k * k - 1) * 100;
+    return { id: 'pct-p', title: 'Évolution d’une population', pts: 2.5, dom: 'nc',
+      intro: `Une ville compte <b>${n(P)} habitants</b> au 1er janvier 2026. On suppose que sa population augmente de <b>${t} %</b> chaque année.`,
+      parts: [
+        { id: 'p1', q: '1. Combien d’habitants la ville comptera-t-elle au 1er janvier 2027 ?', pts: { pose: .25, res: .5 }, pose: { lead: 'Calcul :', exp: () => p1, ans: `${P}*${a(k)}` },
+          res: { lead: 'Habitants :', exp: () => p1, suffix: 'habitants', ans: a(p1) }, corr: `${n(P)} × ${n(k)} = ${n(p1)} habitants.` },
+        { id: 'p2', q: '2. Et au 1er janvier 2028 ?', pts: { res: .75 }, res: { lead: 'Habitants :', exp: V => V.p1 * k, round: 0, suffix: 'habitants', ans: a(roundTo(p2, 0)) },
+          corr: `${n(p1)} × ${n(k)} ≈ ${n(roundTo(p2, 0))} habitants.` },
+        { id: 'p3', q: `3. Sur les deux années, la population a-t-elle augmenté de ${2 * t} % ? Calculer le pourcentage réel d’augmentation, arrondi au centième.`, pts: { res: 1 },
+          res: { lead: 'Augmentation :', exp: () => g, round: 2, suffix: '%', ans: a(roundTo(g, 2)) },
+          corr: `Coefficient sur deux ans : ${n(k)} × ${n(k)} = ${n(roundTo(k * k, 6))}, soit une hausse de ${n(roundTo(g, 2))} %, un peu plus que ${2 * t} %.` }
+      ] };
+  }
+  function pctBanque() {
+    const C = R(10, 60) * 50, t = pick([1, 1.5, 2, 2.5, 3]), interets = C * t / 100, nb = pick([2, 3]), Cn = C * (1 + t / 100) ** nb;
+    return { id: 'pct-b', title: 'Le livret d’épargne', pts: 2.5, dom: 'nc',
+      intro: `Inès place <b>${n(C)} €</b> sur un livret d’épargne qui rapporte <b>${n(t)} %</b> par an. Chaque année, les intérêts sont ajoutés au livret.`,
+      parts: [
+        { id: 'p1', q: '1. Combien d’intérêts Inès reçoit-elle la première année ?', pts: { res: .75 }, res: { lead: 'Intérêts :', exp: () => interets, suffix: '€', ans: a(interets) },
+          corr: `${n(t)} % de ${n(C)} = ${n(C)} × ${n(t)} ÷ 100 = ${n(interets)} €.` },
+        { id: 'p2', q: '2. Quelle somme y a-t-il sur le livret au bout d’un an ?', pts: { res: .5 }, res: { lead: 'Somme :', exp: V => C + V.p1, suffix: '€', ans: a(C + interets) },
+          corr: `${n(C)} + ${n(interets)} = ${n(C + interets)} €.` },
+        { id: 'p3', q: `3. Quelle somme y aura-t-il au bout de ${nb} ans ? Arrondir au centime.`, pts: { pose: .25, res: 1 }, pose: { lead: 'Calcul :', exp: () => Cn, ans: `${C}*${a(1 + t / 100)}^${nb}` },
+          res: { lead: 'Somme :', exp: () => Cn, round: 2, suffix: '€', ans: a(roundTo(Cn, 2)) },
+          corr: `Chaque année, la somme est multipliée par ${n(1 + t / 100)} : ${n(C)} × ${n(1 + t / 100)}${sup(nb)} ≈ ${n(roundTo(Cn, 2))} €.` }
+      ] };
+  }
+
+  /* ---------------- Statistiques (2 points) ---------------- */
+  function statMeteo() {
+    const mois = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'], base = [4, 5, 8, 11, 15, 18, 20, 20, 17, 13, 8, 5], T = base.map(x => x + R(-3, 3));
+    const S = T.reduce((s, x) => s + x, 0), m = S / 12, s = T.slice().sort((x, y) => x - y), med = (s[5] + s[6]) / 2, et = s[11] - s[0];
+    return { id: 'stat-m', title: 'Statistiques : les températures', pts: 2, dom: 'df',
+      intro: `Voici les températures moyennes, en °C, relevées chaque mois dans une ville en 2025 :${B.htable('Mois', mois, 'T (°C)', T)}`,
+      parts: [
+        { id: 'p1', q: '1. Calculer la température moyenne sur l’année, arrondie au dixième.', pts: { res: .75 }, res: { lead: 'Moyenne ≈', exp: () => m, round: 1, suffix: '°C', ans: a(roundTo(m, 1)) },
+          corr: `Somme : ${S}. Moyenne : ${S} ÷ 12 ≈ ${n(roundTo(m, 1))} °C.` },
+        { id: 'p2', q: '2. Déterminer la médiane de cette série.', pts: { res: .75 }, res: { lead: 'Médiane =', exp: () => med, suffix: '°C', ans: a(med) },
+          corr: `Série rangée : ${s.join(' ; ')}. 12 valeurs : la médiane est la moyenne des 6e et 7e valeurs, (${s[5]} + ${s[6]}) ÷ 2 = ${n(med)} °C.` },
+        { id: 'p3', q: '3. Calculer l’étendue de cette série.', pts: { res: .5 }, res: { lead: 'Étendue =', exp: () => et, suffix: '°C', ans: String(et) }, corr: `${s[11]} − ${s[0]} = ${et} °C.` }
+      ] };
+  }
+  function statFreq() {
+    const cats = ['Bus', 'Voiture', 'Vélo', 'À pied'], N = pick([25, 50, 20]); let ef; do { ef = [R(2, Math.floor(N / 2)), R(2, Math.floor(N / 2)), R(2, Math.floor(N / 3))]; ef.push(N - ef[0] - ef[1] - ef[2]); } while (ef[3] < 2);
+    const i = R(0, 3), f = ef[i] / N * 100, ang = ef[0] / N * 360;
+    return { id: 'stat-f', title: 'Statistiques : venir au collège', pts: 2, dom: 'df',
+      intro: `On a demandé à ${N} élèves comment ils viennent au collège :${B.htable('Moyen', cats, 'Effectif', ef)}`,
+      parts: [
+        { id: 'p1', q: `1. Quelle est la fréquence, en %, des élèves qui viennent « ${cats[i]} » ?`, pts: { res: .75 }, res: { lead: 'Fréquence :', exp: () => f, suffix: '%', ans: a(f) },
+          corr: `${ef[i]} ÷ ${N} × 100 = ${n(f)} %.` },
+        { id: 'p2', q: '2. On veut représenter cette série par un diagramme circulaire. Quelle est la mesure de l’angle du secteur « Bus » ?', pts: { res: .75 }, res: { lead: 'Angle :', exp: () => ang, suffix: '°', ans: a(ang) },
+          corr: `${ef[0]} ÷ ${N} × 360 = ${n(ang)}°.` },
+        { id: 'p3', q: '3. Quel pourcentage des élèves ne vient pas en voiture ?', pts: { res: .5 }, res: { lead: 'Pourcentage :', exp: () => (N - ef[1]) / N * 100, suffix: '%', ans: a((N - ef[1]) / N * 100) },
+          corr: `${N} − ${ef[1]} = ${N - ef[1]} élèves, soit ${n((N - ef[1]) / N * 100)} %.` }
+      ] };
+  }
+
+  /* ---------------- Fonctions (3 points) ---------------- */
+  function foncForfait() {
+    const pa = pick([15, 20, 25]), pu = pick([0.1, 0.2, 0.25]), x0 = R(20, 80), xs = pa / pu, xm = xs + R(10, 40);
+    return { id: 'fonc-f', title: 'Fonctions : forfait téléphonique', pts: 3, dom: 'df',
+      intro: `Un opérateur propose deux offres pour l’envoi de messages, x étant le nombre de messages envoyés dans le mois.<br>Offre A : un forfait illimité à <b>${pa} €</b>. Son prix est ${M_(`f(x) = ${pa}`)}.<br>Offre B : <b>${n(pu)} €</b> par message. Son prix est ${M_(`g(x) = ${n(pu)}x`)}.`,
+      parts: [
+        { id: 'p1', q: `1. Calculer g(${x0}).`, pts: { res: .5 }, res: { lead: `g(${x0}) =`, exp: () => pu * x0, ans: a(roundTo(pu * x0, 6)) }, corr: `g(${x0}) = ${n(pu)} × ${x0} = ${n(roundTo(pu * x0, 6))} €.` },
+        { id: 'p2', q: '2. La fonction g est-elle linéaire ?', pts: { res: .5 }, res: { lead: 'Réponse :', type: 'qcm', choices: ['Oui', 'Non'], correct: () => 0, ans: '0' }, corr: `g(x) = ${n(pu)}x est de la forme ax : g est linéaire. Le prix est proportionnel au nombre de messages.` },
+        { id: 'p3', q: '3. Pour combien de messages les deux offres coûtent-elles le même prix ?', pts: { pose: .25, res: .75 }, pose: { lead: 'Calcul :', exp: () => xs, ans: `${pa}/${a(pu)}` },
+          res: { lead: 'Nombre de messages :', exp: () => xs, suffix: 'messages', ans: String(xs) }, corr: `${n(pu)}x = ${pa} ⇔ x = ${pa} ÷ ${n(pu)} = ${xs} messages.` },
+        { id: 'p4', q: `4. Une personne envoie ${xm} messages par mois. Quelle offre est la plus avantageuse ?`, pts: { res: 1 }, res: { lead: 'Réponse :', type: 'qcm', choices: ['Offre A', 'Offre B', 'Les deux coûtent le même prix'], correct: () => 0, ans: '0' },
+          corr: `g(${xm}) = ${n(roundTo(pu * xm, 6))} € et f(${xm}) = ${pa} €. L’offre A est la plus avantageuse.` }
+      ] };
+  }
+  function foncChute() {
+    const t0 = pick([1, 2, 3]), t1 = pick([2, 3, 4]), g = 4.9, d0 = g * t0 * t0, H = pick([20, 45, 80, 125]), tH = Math.sqrt(H / g);
+    return { id: 'fonc-c', title: 'Fonctions : la chute d’une bille', pts: 3, dom: 'df',
+      intro: `On lâche une bille sans vitesse. La distance parcourue, en mètres, au bout de t secondes, est donnée par ${M_('d(t) = 4,9t²')}.`,
+      parts: [
+        { id: 'p1', q: `1. Calculer d(${t0}).`, pts: { res: .75 }, res: { lead: `d(${t0}) =`, exp: () => d0, suffix: 'm', ans: a(roundTo(d0, 6)) }, corr: `d(${t0}) = 4,9 × ${t0}² = ${n(roundTo(d0, 6))} m.` },
+        { id: 'p2', q: '2. La fonction d est-elle une fonction affine ?', pts: { res: .5 }, res: { lead: 'Réponse :', type: 'qcm', choices: ['Oui', 'Non'], correct: () => 1, ans: '1' }, corr: 'Non : d(t) contient t², ce n’est pas de la forme at + b.' },
+        { id: 'p3', q: `3. La distance parcourue est-elle proportionnelle à la durée ? Comparer d(${t1}) et ${t1} × d(1).`, pts: { res: .75 }, res: { lead: `d(${t1}) =`, exp: () => g * t1 * t1, suffix: 'm', ans: a(roundTo(g * t1 * t1, 6)) },
+          corr: `d(${t1}) = ${n(roundTo(g * t1 * t1, 6))} m, alors que ${t1} × d(1) = ${n(roundTo(t1 * g, 6))} m. Ce n’est pas proportionnel.` },
+        { id: 'p4', q: `4. On lâche la bille d’une hauteur de ${H} m. Au bout de combien de secondes touche-t-elle le sol ? Arrondir au dixième.`, pts: { res: 1 }, res: { lead: 't ≈', exp: () => tH, round: 1, suffix: 's', ans: a(roundTo(tH, 1)) },
+          corr: `On résout 4,9t² = ${H} : t² = ${H} ÷ 4,9 ≈ ${n(roundTo(H / g, 3))}, donc t ≈ ${n(roundTo(tH, 1))} s (t est positif).` }
+      ] };
+  }
+
+  /* ---------------- Probabilités (1,5 point) ---------------- */
+  function probaSac() {
+    const c = R(2, 6), f = R(2, 6), m = R(1, 5), T = c + f + m;
+    return { id: 'proba-s', title: 'Probabilités : le sac de bonbons', pts: 1.5, dom: 'df',
+      intro: `Un sac contient ${c} bonbons à la cerise, ${f} à la fraise et ${m} à la menthe, tous de même forme. Léo prend un bonbon au hasard, sans regarder.`,
+      parts: [
+        { id: 'p1', q: '1. Quelle est la probabilité qu’il prenne un bonbon à la fraise ?', pts: { res: .5 }, res: { lead: 'P =', exp: () => f / T, ans: `${f}/${T}` }, corr: `${f} bonbons à la fraise sur ${T} : P = ${F(f, T)}.` },
+        { id: 'p2', q: '2. Quelle est la probabilité qu’il prenne un bonbon qui n’est pas à la menthe ?', pts: { res: .5 }, res: { lead: 'P =', exp: () => (T - m) / T, ans: `${T - m}/${T}` }, corr: `1 − ${F(m, T)} = ${F(T - m, T)}.` },
+        { id: 'p3', q: '3. Léo a mangé un bonbon à la cerise. Il en reprend un au hasard. Quelle est la probabilité qu’il soit à la cerise ?', pts: { res: .5 }, res: { lead: 'P =', exp: () => (c - 1) / (T - 1), ans: `${c - 1}/${T - 1}` },
+          corr: `Il reste ${T - 1} bonbons, dont ${c - 1} à la cerise : P = ${F(c - 1, T - 1)}.` }
+      ] };
+  }
+  function probaTombola() {
+    const N = pick([100, 200, 250, 500]), g = pick([5, 10, 20, 25]), k = pick([2, 4, 5, 10]);
+    return { id: 'proba-t', title: 'Probabilités : la tombola', pts: 1.5, dom: 'df',
+      intro: `Pour une fête, ${N} billets de tombola sont vendus. Parmi eux, ${g} billets sont gagnants. Chaque billet a la même chance d’être tiré.`,
+      parts: [
+        { id: 'p1', q: '1. Sami achète un billet. Quelle est la probabilité qu’il soit gagnant ?', pts: { res: .5 }, res: { lead: 'P =', exp: () => g / N, ans: `${g}/${N}` }, corr: `${g} billets gagnants sur ${N} : P = ${F(g, N)}.` },
+        { id: 'p2', q: '2. Quelle est la probabilité qu’il soit perdant ?', pts: { res: .5 }, res: { lead: 'P =', exp: () => 1 - g / N, ans: `${N - g}/${N}` }, corr: `1 − ${F(g, N)} = ${F(N - g, N)}.` },
+        { id: 'p3', q: `3. Les organisateurs veulent qu’un billet sur ${k} soit gagnant. Combien de billets gagnants faut-il ?`, pts: { res: .5 }, res: { lead: 'Il faut', exp: () => N / k, suffix: 'billets', ans: String(N / k) }, corr: `${N} ÷ ${k} = ${N / k} billets gagnants.` }
+      ] };
+  }
+
+  /* ---------------- Tâches ouvertes (1,5 point) ---------------- */
+  function openGazon() {
+    const r = R(3, 8), L = R(10, 20), l = R(8, 15), m2 = pick([25, 30, 40, 50]), prix = R(12, 30), surf = L * l - Math.PI * r * r, sacs = Math.ceil(surf / m2 - 1e-9);
+    return { id: 'open-gz', type: 'open', title: 'Tâche ouverte : semer le gazon', pts: 1.5, dom: 'gm',
+      intro: `Un jardin rectangulaire mesure <b>${L} m</b> sur <b>${l} m</b>. Au milieu, un bassin circulaire de <b>${r} m</b> de rayon ne sera pas semé. Un sac de graines permet de semer <b>${m2} m²</b> et coûte <b>${prix} €</b>. Le jardin est entouré d’une haie de 1,5 m de haut.<br><b>Combien va coûter le gazon ?</b> Toute trace de recherche, même non aboutie, sera prise en compte.`,
+      qty: [
+        { key: 'aJ', label: 'Aire du jardin', unit: 'm²', units: ['m²', 'cm²'], exp: () => L * l },
+        { key: 'aB', label: 'Aire du bassin', unit: 'm²', units: ['m²', 'cm²'], round: 2, exp: () => Math.PI * r * r },
+        { key: 'aS', label: 'Aire à semer', unit: 'm²', units: ['m²', 'cm²'], round: 2, exp: V => V.aJ - V.aB },
+        { key: 'nS', label: 'Nombre de sacs', suffix: 'sacs', exp: V => Math.ceil(V.aS / m2 - 1e-9) },
+        { key: 'cost', label: 'Prix total', suffix: '€', exp: V => V.nS * prix },
+        { key: 'per', label: 'Périmètre du jardin (inutile ici)', unit: 'm', units: ['m', 'cm'], exp: () => 2 * (L + l), useless: true }
+      ], final: 'cost',
+      model: `Jardin : ${L} × ${l} = ${L * l} m². Bassin : π × ${r}² ≈ ${n(roundTo(Math.PI * r * r, 2))} m². À semer : ≈ ${n(roundTo(surf, 2))} m². Sacs : ${n(roundTo(surf, 2))} ÷ ${m2} ≈ ${n(roundTo(surf / m2, 2))}, il en faut ${sacs}. Prix : ${sacs} × ${prix} = ${sacs * prix} €. La haie ne sert pas.` };
+  }
+  function openSortie() {
+    const el = R(40, 110), acc = Math.ceil(el / 12), places = pick([50, 55, 60]), cars = Math.ceil((el + acc) / places), pc = pick([350, 400, 450, 500]), entree = pick([6, 8, 10, 12]);
+    const tot = cars * pc + el * entree, parEl = Math.ceil(tot / el * 100 - 1e-9) / 100;
+    return { id: 'open-so', type: 'open', title: 'Tâche ouverte : la sortie scolaire', pts: 1.5, dom: 'gm',
+      intro: `<b>${el} élèves</b> partent en sortie au musée avec <b>${acc} accompagnateurs</b>. Les cars ont <b>${places} places</b> et coûtent <b>${pc} €</b> chacun. L’entrée du musée coûte <b>${entree} €</b> par élève (gratuite pour les accompagnateurs). Le musée est à 80 km.<br><b>Combien chaque élève devra-t-il payer, si on partage le coût total entre les élèves ? Arrondir au centime supérieur.</b> Toute trace de recherche, même non aboutie, sera prise en compte.`,
+      qty: [
+        { key: 'pers', label: 'Nombre de personnes', suffix: 'personnes', exp: () => el + acc },
+        { key: 'cars', label: 'Nombre de cars', suffix: 'cars', exp: V => Math.ceil(V.pers / places - 1e-9) },
+        { key: 'cCar', label: 'Coût des cars', suffix: '€', exp: V => V.cars * pc },
+        { key: 'cEnt', label: 'Coût des entrées', suffix: '€', exp: () => el * entree },
+        { key: 'tot', label: 'Coût total', suffix: '€', exp: V => V.cCar + V.cEnt },
+        { key: 'parEl', label: 'Prix par élève', suffix: '€', round: 2, exp: V => Math.ceil(V.tot / el * 100 - 1e-9) / 100 },
+        { key: 'km', label: 'Distance aller-retour (inutile ici)', suffix: 'km', exp: () => 160, useless: true }
+      ], final: 'parEl',
+      model: `Personnes : ${el} + ${acc} = ${el + acc}. Cars : ${el + acc} ÷ ${places} ${(el + acc) % places ? `≈ ${n(roundTo((el + acc) / places, 2))}, il en faut ${cars}` : `= ${cars}`}. Cars : ${cars} × ${pc} = ${cars * pc} €. Entrées : ${el} × ${entree} = ${el * entree} €. Total : ${tot} €. Par élève : ${tot} ÷ ${el} ≈ ${n(parEl)} €. La distance ne sert pas.` };
+  }
+
+  addEx('Géométrie', [geoPhare, geoAgr]);
+  addEx('Pourcentages', [pctPop, pctBanque]);
+  addEx('Statistiques', [statMeteo, statFreq]);
+  addEx('Fonctions', [foncForfait, foncChute]);
+  addEx('Probabilités', [probaSac, probaTombola]);
+  addEx('Tâche ouverte', [openGazon, openSortie]);
 })(typeof window !== 'undefined' ? window : globalThis);
