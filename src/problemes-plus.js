@@ -9,8 +9,8 @@
    ===================================================================== */
 (function (G) {
   'use strict';
-  const { R, pick, shuffle, roundTo } = G.M;
-  const B = G.BANK, PB = G.PB, { n, F, a } = B;
+  const { R, pick, nz, shuffle, roundTo } = G.M;
+  const B = G.BANK, PB = G.PB, { n, F, a, p } = B;
   const sup = e => `<sup>${e}</sup>`;
   const M_ = s => `<span class="math">${s}</span>`;
   const PROP_GEO = ['Théorème de Pythagore', 'Réciproque du théorème de Pythagore', 'Théorème de Thalès', 'Réciproque du théorème de Thalès', 'Cosinus d’un angle aigu', 'Sinus d’un angle aigu', 'Tangente d’un angle aigu'];
@@ -388,4 +388,200 @@
   addEx('Fonctions', [foncForfait, foncChute]);
   addEx('Probabilités', [probaSac, probaTombola]);
   addEx('Tâche ouverte', [openGazon, openSortie]);
+
+  /* =====================================================================
+     Semaine du 13 décembre 2026
+     ===================================================================== */
+
+  /* ---------------- Géométrie (3,5 points) ---------------- */
+  function geoTriRec() {
+    const [x, y, z] = pick([[3, 4, 5], [5, 12, 13], [8, 15, 17], [7, 24, 25], [20, 21, 29]]), k = pick([1, 2, 3]), ok = R(0, 3) > 0, dz = z * k - 1 > y * k ? pick([-1, 1]) : 1;
+    const AB = x * k, BC = y * k, AC = ok ? z * k : z * k + dz, air = AB * BC / 2, hh = AB * BC / AC;
+    return { id: 'geo-tr', title: 'Géométrie : un triangle est-il rectangle ?', pts: 3.5, dom: 'eg',
+      intro: `Un jardinier délimite un massif de fleurs triangulaire ABC avec <b>AB = ${AB} dm</b>, <b>BC = ${BC} dm</b> et <b>AC = ${AC} dm</b>.`,
+      parts: [
+        { id: 'p1', q: '1. Le triangle ABC est-il rectangle ?', pts: { prop: .5, res: 1 },
+          prop: { choices: PROP_GEO, ok: [1] },
+          res: { lead: 'Réponse :', type: 'qcm', choices: ['Oui, il est rectangle en B', 'Non, il n’est pas rectangle'], correct: () => ok ? 0 : 1, ans: ok ? '0' : '1' },
+          corr: `Le plus grand côté est [AC]. AC² = ${AC * AC} et AB² + BC² = ${AB * AB} + ${BC * BC} = ${AB * AB + BC * BC}. ${ok ? 'Les deux résultats sont égaux : d’après la réciproque du théorème de Pythagore, le triangle est rectangle en B.' : 'Les deux résultats sont différents : le triangle n’est pas rectangle (contraposée du théorème de Pythagore).'}` },
+        { id: 'p2', q: `2. ${ok ? 'Calculer l’aire du massif.' : 'Le jardinier modifie le côté [AC] pour que le triangle soit rectangle en B, sans changer AB et BC. Quelle longueur doit-il donner à AC ?'}`, pts: { res: 1 },
+          res: ok ? { lead: 'Aire =', exp: () => air, unit: 'dm²', units: ['dm²', 'dm', 'm²'], ans: a(air) } : { lead: 'AC =', exp: () => z * k, unit: 'dm', units: ['dm', 'cm', 'm'], ans: String(z * k) },
+          corr: ok ? `Le triangle est rectangle en B : aire = AB × BC ÷ 2 = ${AB} × ${BC} ÷ 2 = ${n(air)} dm².` : `Pythagore : AC² = ${AB}² + ${BC}² = ${AB * AB + BC * BC}, donc AC = √${AB * AB + BC * BC} = ${z * k} dm.` },
+        { id: 'p3', q: `3. ${ok ? 'Calculer la distance du point B à la droite (AC), arrondie au dixième de dm. On pourra utiliser l’aire du triangle.' : 'Avec cette nouvelle longueur, calculer l’aire du massif.'}`, pts: { res: 1 },
+          res: ok ? { lead: 'Distance ≈', exp: V => 2 * V.p2 / AC, round: 1, unit: 'dm', units: ['dm', 'dm²', 'cm'], ans: a(roundTo(hh, 1)) } : { lead: 'Aire =', exp: () => air, unit: 'dm²', units: ['dm²', 'dm', 'm²'], ans: a(air) },
+          corr: ok ? `L’aire vaut aussi AC × h ÷ 2, où h est la hauteur issue de B. Donc h = 2 × ${n(air)} ÷ ${AC} ≈ ${n(roundTo(hh, 1))} dm.` : `Le triangle est rectangle en B : aire = ${AB} × ${BC} ÷ 2 = ${n(air)} dm².` }
+      ] };
+  }
+  function geoCuve() {
+    const r = R(4, 12) / 10, h = R(8, 20) / 10, V = Math.PI * r * r * h, Lt = V * 1000, d = pick([10, 12, 15, 20, 25]), t = Lt / d;
+    return { id: 'geo-cu', title: 'Géométrie : la cuve de récupération d’eau', pts: 3.5, dom: 'gm',
+      intro: `Une cuve de récupération d’eau de pluie a la forme d’un cylindre de révolution de rayon <b>${n(r)} m</b> et de hauteur <b>${n(h)} m</b>. On rappelle : volume d’un cylindre = π × r² × h, et 1 m³ = 1 000 L.`,
+      parts: [
+        { id: 'p1', q: '1. Calculer le volume de la cuve en m³, arrondi au millième.', pts: { pose: .5, res: 1 },
+          pose: { lead: 'V =', exp: () => V, ans: `pi*${a(r)}^2*${a(h)}` },
+          res: { lead: 'V ≈', exp: () => V, round: 3, unit: 'm³', units: ['m³', 'm²', 'L'], ans: a(roundTo(V, 3)) },
+          corr: `V = π × ${n(r)}² × ${n(h)} ≈ ${n(roundTo(V, 3))} m³.` },
+        { id: 'p2', q: '2. Combien de litres d’eau la cuve peut-elle contenir ? Arrondir au litre.', pts: { res: .75 },
+          res: { lead: 'Contenance ≈', exp: V0 => V0.p1 * 1000, round: 0, unit: 'L', units: ['L', 'mL', 'm³'], ans: a(roundTo(Lt, 0)) },
+          corr: `1 m³ = 1 000 L, donc ${n(roundTo(V, 3))} m³ ≈ ${n(roundTo(Lt, 0))} L.` },
+        { id: 'p3', q: `3. Pour arroser, on vide la cuve pleine avec une pompe qui débite ${d} L par minute. Combien de minutes faut-il pour la vider ? Arrondir à la minute.`, pts: { res: 1.25 },
+          res: { lead: 'Durée ≈', exp: V0 => V0.p2 / d, round: 0, suffix: 'min', ans: a(roundTo(t, 0)) },
+          corr: `${n(roundTo(Lt, 0))} ÷ ${d} ≈ ${n(roundTo(t, 0))} minutes${t >= 60 ? `, soit environ ${Math.floor(roundTo(t, 0) / 60)} h ${roundTo(t, 0) % 60} min` : ''}.` }
+      ] };
+  }
+
+  /* ---------------- Pourcentages (2,5 points) ---------------- */
+  function pctOffre() {
+    const [txt, N, off] = pick([['le 3e offert', 3, 1], ['le 2e à moitié prix', 2, 0.5], ['le 4e offert', 4, 1], ['le 3e à moitié prix', 3, 0.5]]), P = R(4, 30), paye = P * (N - off), red = off / N * 100, t = pick([15, 20, 25, 30, 35]);
+    const best = Math.abs(red - t) < 1e-9 ? 2 : red > t ? 0 : 1, obj = pick(['pot de confiture', 'paquet de café', 'tee-shirt', 'livre']);
+    return { id: 'pct-o', title: 'Pourcentages : l’offre promotionnelle', pts: 2.5, dom: 'nc',
+      intro: `Un ${obj} coûte <b>${P} €</b>. Le magasin A propose l’offre « <b>${N === 2 ? '1 acheté' : `${N - 1} achetés`}, ${txt}</b> ». Le magasin B vend le même article au même prix, avec <b>${t} % de réduction</b> sur chaque article.`,
+      parts: [
+        { id: 'p1', q: `1. Dans le magasin A, combien paie-t-on pour ${N} articles ?`, pts: { pose: .25, res: .5 },
+          pose: { lead: 'Calcul :', exp: () => paye, ans: `${N - 1}*${P}+${a(1 - off)}*${P}` },
+          res: { lead: 'Prix :', exp: () => paye, suffix: '€', ans: a(paye) }, corr: `${N - 1} × ${P}${off === 1 ? ' + 0' : ` + ${P} ÷ 2`} = ${n(paye)} €.` },
+        { id: 'p2', q: `2. Quel pourcentage de réduction cette offre représente-t-elle sur les ${N} articles ? Arrondir au dixième.`, pts: { res: 1 },
+          res: { lead: 'Réduction ≈', exp: V => (N * P - V.p1) / (N * P) * 100, round: 1, suffix: '%', ans: a(roundTo(red, 1)) },
+          corr: `Sans offre : ${N} × ${P} = ${N * P} €. Économie : ${N * P} − ${n(paye)} = ${n(N * P - paye)} €. ${n(N * P - paye)} ÷ ${N * P} × 100 ≈ ${n(roundTo(red, 1))} %.` },
+        { id: 'p3', q: `3. Pour acheter ${N} articles, quel magasin est le plus avantageux ?`, pts: { res: .75 },
+          res: { lead: 'Réponse :', type: 'qcm', choices: ['Le magasin A', 'Le magasin B', 'Les deux se valent'], correct: () => best, ans: String(best) },
+          corr: `Dans le magasin B, la réduction est de ${t} %, dans le magasin A de ${n(roundTo(red, 1))} %. ${best === 2 ? 'Les deux se valent.' : `Le magasin ${best === 0 ? 'A' : 'B'} est le plus avantageux.`} (Magasin B : ${N} × ${P} × ${n(1 - t / 100)} = ${n(roundTo(N * P * (1 - t / 100), 2))} €.)` }
+      ] };
+  }
+  function pctEau() {
+    const c1 = R(80, 200), c2 = c1 + nz(-25, 25), ev = (c2 - c1) / c1 * 100, r = pick([5, 10, 15, 20]), c3 = c2 * (1 - r / 100), pm = pick([3.5, 4, 4.2, 4.5]);
+    return { id: 'pct-eau', title: 'Pourcentages : la consommation d’eau', pts: 2.5, dom: 'nc',
+      intro: `Une famille a consommé <b>${c1} m³</b> d’eau en 2025 et <b>${c2} m³</b> en 2026. Le prix de l’eau est de <b>${n(pm)} €</b> par m³.`,
+      parts: [
+        { id: 'p1', q: '1. Combien la famille a-t-elle payé pour l’eau en 2026 ?', pts: { res: .75 },
+          res: { lead: 'Prix :', exp: () => c2 * pm, suffix: '€', ans: a(roundTo(c2 * pm, 2)) }, corr: `${c2} × ${n(pm)} = ${n(roundTo(c2 * pm, 2))} €.` },
+        { id: 'p2', q: '2. Calculer le pourcentage d’évolution de la consommation entre 2025 et 2026, arrondi au dixième. (Une baisse se note avec un signe −.)', pts: { res: 1 },
+          res: { lead: 'Évolution ≈', exp: () => ev, round: 1, suffix: '%', ans: a(roundTo(ev, 1)) },
+          corr: `(${c2} − ${c1}) ÷ ${c1} × 100 ≈ ${n(roundTo(ev, 1))} % : c’est une ${ev > 0 ? 'hausse' : 'baisse'}.` },
+        { id: 'p3', q: `3. En 2027, la famille veut consommer ${r} % de moins qu’en 2026. Quelle consommation vise-t-elle ?`, pts: { res: .75 },
+          res: { lead: 'Consommation :', exp: () => c3, unit: 'm³', units: ['m³', 'L', 'm²'], ans: a(roundTo(c3, 2)) },
+          corr: `Baisser de ${r} %, c’est multiplier par ${n(1 - r / 100)} : ${c2} × ${n(1 - r / 100)} = ${n(roundTo(c3, 2))} m³.` }
+      ] };
+  }
+
+  /* ---------------- Statistiques (2 points) ---------------- */
+  function statCourse() {
+    const N = pick([7, 9, 11]), t = Array.from({ length: N }, () => R(125, 185) / 10), S = t.reduce((s, x) => s + x, 0), m = S / N, s = t.slice().sort((x, y) => x - y), med = s[(N - 1) / 2];
+    const lim = pick([14, 15, 16]), k = t.filter(x => x < lim).length, pc = k / N * 100;
+    return { id: 'stat-100', title: 'Statistiques : le 100 mètres', pts: 2, dom: 'df',
+      intro: `Voici les temps, en secondes, de ${N} élèves au 100 mètres :<br>${t.map(x => n(x)).join(' ; ')}`,
+      parts: [
+        { id: 'p1', q: '1. Calculer le temps moyen, arrondi au centième.', pts: { res: .75 }, res: { lead: 'Moyenne ≈', exp: () => m, round: 2, suffix: 's', ans: a(roundTo(m, 2)) },
+          corr: `Somme : ${n(roundTo(S, 2))}. Moyenne : ${n(roundTo(S, 2))} ÷ ${N} ≈ ${n(roundTo(m, 2))} s.` },
+        { id: 'p2', q: '2. Déterminer le temps médian.', pts: { res: .75 }, res: { lead: 'Médiane =', exp: () => med, suffix: 's', ans: a(med) },
+          corr: `Série rangée : ${s.map(x => n(x)).join(' ; ')}. ${N} valeurs : la médiane est la ${(N + 1) / 2}e, ${n(med)} s.` },
+        { id: 'p3', q: `3. Quel pourcentage des élèves a couru en moins de ${lim} secondes ? Arrondir à l’unité.`, pts: { res: .5 }, res: { lead: 'Pourcentage ≈', exp: () => pc, round: 0, suffix: '%', ans: a(roundTo(pc, 0)) },
+          corr: `${k} élève${k > 1 ? 's' : ''} sur ${N} : ${k} ÷ ${N} × 100 ≈ ${n(roundTo(pc, 0))} %.` }
+      ] };
+  }
+  function statFratrie() {
+    const xs = [0, 1, 2, 3, 4], ef = [R(2, 8), R(6, 14), R(5, 12), R(1, 6), R(1, 3)], N = ef.reduce((s, x) => s + x, 0), S = xs.reduce((s, x, i) => s + x * ef[i], 0), m = S / N;
+    const all = xs.flatMap((x, i) => Array(ef[i]).fill(x)), med = N % 2 ? all[(N - 1) / 2] : (all[N / 2 - 1] + all[N / 2]) / 2;
+    return { id: 'stat-fr', title: 'Statistiques : frères et sœurs', pts: 2, dom: 'df',
+      intro: `On a demandé aux élèves d’une classe combien ils ont de frères et sœurs :${B.htable('Frères et sœurs', xs, 'Effectif', ef)}`,
+      parts: [
+        { id: 'p1', q: '1. Combien d’élèves ont répondu ?', pts: { res: .5 }, res: { lead: 'Effectif total :', exp: () => N, suffix: 'élèves', ans: String(N) }, corr: `${ef.join(' + ')} = ${N} élèves.` },
+        { id: 'p2', q: '2. Calculer le nombre moyen de frères et sœurs, arrondi au dixième.', pts: { res: .75 },
+          res: { lead: 'Moyenne ≈', exp: V => S / V.p1, round: 1, ans: a(roundTo(m, 1)) },
+          corr: `(${xs.map((x, i) => `${x} × ${ef[i]}`).join(' + ')}) ÷ ${N} = ${S} ÷ ${N} ≈ ${n(roundTo(m, 1))}.` },
+        { id: 'p3', q: '3. Déterminer la médiane de cette série.', pts: { res: .75 }, res: { lead: 'Médiane =', exp: () => med, ans: a(med) },
+          corr: `L’effectif total est ${N}. ${N % 2 ? `La médiane est la ${(N + 1) / 2}e valeur` : `La médiane est la moyenne des ${N / 2}e et ${N / 2 + 1}e valeurs`}. Effectifs cumulés : ${ef.map((_, i) => ef.slice(0, i + 1).reduce((s, x) => s + x, 0)).join(', ')}. Médiane : ${n(med)}.` }
+      ] };
+  }
+
+  /* ---------------- Fonctions (3 points) ---------------- */
+  function foncCuve() {
+    const d = pick([6, 8, 10, 12]), T = R(10, 25), V0 = d * T, t1 = R(1, T - 1), rest = d * R(1, T - 1), tr = (V0 - rest) / d;
+    return { id: 'fonc-cv', title: 'Fonctions : la baignoire qui se vide', pts: 3, dom: 'df',
+      intro: `Une baignoire contient <b>${V0} L</b> d’eau. On retire le bouchon : elle se vide de <b>${d} L par minute</b>. Le volume d’eau restant, en litres, au bout de t minutes est V(t) = ${V0} − ${d}t.`,
+      parts: [
+        { id: 'p1', q: `1. Calculer V(${t1}).`, pts: { res: .75 }, res: { lead: `V(${t1}) =`, exp: () => V0 - d * t1, suffix: 'L', ans: String(V0 - d * t1) }, corr: `V(${t1}) = ${V0} − ${d} × ${t1} = ${V0 - d * t1} L.` },
+        { id: 'p2', q: '2. La fonction V est-elle linéaire ?', pts: { res: .5 }, res: { lead: 'Réponse :', type: 'qcm', choices: ['Oui', 'Non'], correct: () => 1, ans: '1' },
+          corr: `Non : V(t) = −${d}t + ${V0} est de la forme at + b avec b ≠ 0. V est affine, mais pas linéaire.` },
+        { id: 'p3', q: `3. Au bout de combien de minutes reste-t-il ${rest} L dans la baignoire ?`, pts: { res: .75 }, res: { lead: 't =', exp: () => tr, suffix: 'min', ans: String(tr) },
+          corr: `On résout ${V0} − ${d}t = ${rest} : ${d}t = ${V0 - rest}, donc t = ${tr} min.` },
+        { id: 'p4', q: '4. Au bout de combien de minutes la baignoire est-elle vide ?', pts: { res: 1 }, res: { lead: 't =', exp: () => T, suffix: 'min', ans: String(T) },
+          corr: `On résout ${V0} − ${d}t = 0 : t = ${V0} ÷ ${d} = ${T} min.` }
+      ] };
+  }
+  function foncTemp() {
+    const c = 5 * R(-4, 8), fv = 1.8 * c + 32, f2 = 9 * R(-2, 12) + 32 + 0, c2 = (f2 - 32) / 1.8;
+    return { id: 'fonc-tp', title: 'Fonctions : degrés Celsius et Fahrenheit', pts: 3, dom: 'df',
+      intro: 'Aux États-Unis, on mesure la température en degrés Fahrenheit (°F). Pour convertir une température x en degrés Celsius (°C) en degrés Fahrenheit, on utilise la fonction f définie par f(x) = 1,8x + 32.',
+      parts: [
+        { id: 'p1', q: `1. Calculer f(${c}).`, pts: { res: .5 }, res: { lead: `f(${n(c)}) =`, exp: () => fv, suffix: '°F', ans: a(roundTo(fv, 6)) }, corr: `f(${n(c)}) = 1,8 × ${p(c)} + 32 = ${n(roundTo(fv, 6))} °F.` },
+        { id: 'p2', q: '2. La température en °F est-elle proportionnelle à la température en °C ?', pts: { res: .5 }, res: { lead: 'Réponse :', type: 'qcm', choices: ['Oui', 'Non'], correct: () => 1, ans: '1' },
+          corr: 'Non : f est une fonction affine (f(x) = 1,8x + 32), pas linéaire. Par exemple, 0 °C correspond à 32 °F, pas à 0 °F.' },
+        { id: 'p3', q: `3. À Chicago, le thermomètre indique ${n(f2)} °F. Quelle est la température en °C ?`, pts: { res: 1 }, res: { lead: 'x =', exp: () => c2, suffix: '°C', ans: a(roundTo(c2, 6)) },
+          corr: `On résout 1,8x + 32 = ${n(f2)} : 1,8x = ${n(f2 - 32)}, donc x = ${n(f2 - 32)} ÷ 1,8 = ${n(roundTo(c2, 6))} °C.` },
+        { id: 'p4', q: '4. Pour quelle température les deux thermomètres affichent-ils le même nombre ?', pts: { res: 1 }, res: { lead: 'x =', exp: () => -40, suffix: '°', ans: '-40' },
+          corr: 'On résout 1,8x + 32 = x : 0,8x = −32, donc x = −32 ÷ 0,8 = −40. −40 °C = −40 °F.' }
+      ] };
+  }
+
+  /* ---------------- Probabilités (1,5 point) ---------------- */
+  function probaPieceDe() {
+    const f = pick([4, 6, 8, 10, 12]), tot = 2 * f, k = R(2, f - 1), nk = f - k + 1, pairs = Math.floor(f / 2);
+    return { id: 'proba-pd', title: 'Probabilités : une pièce et un dé', pts: 1.5, dom: 'df',
+      intro: `On lance une pièce équilibrée (pile ou face), puis un dé équilibré à <b>${f} faces</b> numérotées de 1 à ${f}.`,
+      parts: [
+        { id: 'p1', q: '1. Combien y a-t-il d’issues possibles ?', pts: { res: .5 }, res: { lead: 'Issues :', exp: () => tot, ans: String(tot) }, corr: `2 côtés pour la pièce et ${f} faces pour le dé : 2 × ${f} = ${tot} issues équiprobables.` },
+        { id: 'p2', q: '2. Quelle est la probabilité d’obtenir « pile » et un nombre pair ?', pts: { res: .5 }, res: { lead: 'P =', exp: () => pairs / tot, ans: `${pairs}/${tot}` },
+          corr: `Issues favorables : pile avec ${Array.from({ length: pairs }, (_, i) => 2 * (i + 1)).join(', ')}, soit ${pairs} issues sur ${tot}. P = ${F(pairs, tot)}.` },
+        { id: 'p3', q: `3. Quelle est la probabilité d’obtenir « face » et un nombre supérieur ou égal à ${k} ?`, pts: { res: .5 }, res: { lead: 'P =', exp: () => nk / tot, ans: `${nk}/${tot}` },
+          corr: `Face avec ${k}, …, ${f} : ${nk} issues sur ${tot}. P = ${F(nk, tot)}.` }
+      ] };
+  }
+  function probaQuiz() {
+    const c = pick([3, 4, 5]), q = c * c;
+    return { id: 'proba-q', title: 'Probabilités : répondre au hasard', pts: 1.5, dom: 'df',
+      intro: `Un quiz comporte deux questions. Pour chaque question, il y a <b>${c} réponses</b> proposées, dont une seule est juste. Sami ne connaît pas les réponses : il répond au hasard aux deux questions.`,
+      parts: [
+        { id: 'p1', q: '1. Quelle est la probabilité que Sami réponde juste à la première question ?', pts: { res: .5 }, res: { lead: 'P =', exp: () => 1 / c, ans: `1/${c}` }, corr: `1 bonne réponse sur ${c} : P = ${F(1, c)}.` },
+        { id: 'p2', q: '2. Quelle est la probabilité qu’il réponde juste aux deux questions ?', pts: { res: .5 }, res: { lead: 'P =', exp: () => 1 / q, ans: `1/${q}` },
+          corr: `Il y a ${c} × ${c} = ${q} façons équiprobables de répondre aux deux questions, et une seule est entièrement juste : P = ${F(1, q)}.` },
+        { id: 'p3', q: '3. Quelle est la probabilité qu’il se trompe aux deux questions ?', pts: { res: .5 }, res: { lead: 'P =', exp: () => (c - 1) ** 2 / q, ans: `${(c - 1) ** 2}/${q}` },
+          corr: `${c - 1} mauvaises réponses à la première question et ${c - 1} à la seconde : ${c - 1} × ${c - 1} = ${(c - 1) ** 2} issues sur ${q}. P = ${F((c - 1) ** 2, q)}.` }
+      ] };
+  }
+
+  /* ---------------- Tâches ouvertes (1,5 point) ---------------- */
+  function openCloture() {
+    const L = R(15, 40), l = R(10, 25), port = pick([3, 4, 5]), rl = pick([10, 20, 25]), prix = R(25, 70), pp = R(80, 250), per = 2 * (L + l), lg = per - port, nr = Math.ceil(lg / rl - 1e-9), tot = nr * prix + pp;
+    return { id: 'open-cl', type: 'open', title: 'Tâche ouverte : clôturer le terrain', pts: 1.5, dom: 'gm',
+      intro: `Un terrain rectangulaire mesure <b>${L} m</b> sur <b>${l} m</b>. On veut le clôturer avec du grillage, en laissant une ouverture de <b>${port} m</b> pour un portail. Le grillage est vendu en rouleaux de <b>${rl} m</b> à <b>${prix} €</b> le rouleau. Le portail coûte <b>${pp} €</b>. Sur le terrain, on va planter 12 arbres.<br><b>Combien va coûter la clôture, portail compris ?</b> Toute trace de recherche, même non aboutie, sera prise en compte.`,
+      qty: [
+        { key: 'per', label: 'Périmètre du terrain', unit: 'm', units: ['m', 'm²'], exp: () => per },
+        { key: 'lg', label: 'Longueur de grillage', unit: 'm', units: ['m', 'm²'], exp: V => V.per - port },
+        { key: 'nr', label: 'Nombre de rouleaux', suffix: 'rouleaux', exp: V => Math.ceil(V.lg / rl - 1e-9) },
+        { key: 'cG', label: 'Prix du grillage', suffix: '€', exp: V => V.nr * prix },
+        { key: 'tot', label: 'Prix total', suffix: '€', exp: V => V.cG + pp },
+        { key: 'air', label: 'Aire du terrain (inutile ici)', unit: 'm²', units: ['m²', 'm'], exp: () => L * l, useless: true }
+      ], final: 'tot',
+      model: `Périmètre : 2 × (${L} + ${l}) = ${per} m. Grillage : ${per} − ${port} = ${lg} m. Rouleaux : ${lg} ÷ ${rl} ${lg % rl ? `≈ ${n(roundTo(lg / rl, 2))}, il en faut ${nr}` : `= ${nr}`}. Grillage : ${nr} × ${prix} = ${nr * prix} €. Total : ${nr * prix} + ${pp} = ${tot} €. L’aire et les arbres ne servent pas.` };
+  }
+  function openAquarium() {
+    const L = R(6, 15) * 10, l = R(3, 6) * 10, h = R(4, 7) * 10, hd = h - pick([5, 10]), arr = pick([5, 8, 10, 12]), vol = L * l * hd / 1000, na = Math.ceil(vol / arr - 1e-9);
+    return { id: 'open-aq', type: 'open', title: 'Tâche ouverte : remplir l’aquarium', pts: 1.5, dom: 'gm',
+      intro: `Un aquarium a la forme d’un pavé droit de <b>${L} cm</b> de long, <b>${l} cm</b> de large et <b>${h} cm</b> de haut. On veut le remplir d’eau jusqu’à <b>${hd} cm</b> de hauteur, avec un seau de <b>${arr} L</b>. L’aquarium pèse 18 kg à vide. On rappelle : 1 L = 1 dm³ = 1 000 cm³.<br><b>Combien de seaux faut-il verser ?</b> Toute trace de recherche, même non aboutie, sera prise en compte.`,
+      qty: [
+        { key: 'vc', label: 'Volume d’eau en cm³', unit: 'cm³', units: ['cm³', 'cm²', 'L'], exp: () => L * l * hd },
+        { key: 'vl', label: 'Volume d’eau en litres', unit: 'L', units: ['L', 'cm³', 'mL'], exp: V => V.vc / 1000 },
+        { key: 'ns', label: 'Nombre de seaux', suffix: 'seaux', exp: V => Math.ceil(V.vl / arr - 1e-9) },
+        { key: 'm', label: 'Masse de l’aquarium vide (inutile ici)', suffix: 'kg', exp: () => 18, useless: true }
+      ], final: 'ns',
+      model: `Volume d’eau : ${L} × ${l} × ${hd} = ${n(L * l * hd)} cm³, soit ${n(vol)} L. Seaux : ${n(vol)} ÷ ${arr} ${Math.abs(vol / arr - Math.round(vol / arr)) > 1e-9 ? `≈ ${n(roundTo(vol / arr, 2))}, il en faut ${na}` : `= ${na}`}. La masse de l’aquarium ne sert pas.` };
+  }
+
+  addEx('Géométrie', [geoTriRec, geoCuve]);
+  addEx('Pourcentages', [pctOffre, pctEau]);
+  addEx('Statistiques', [statCourse, statFratrie]);
+  addEx('Fonctions', [foncCuve, foncTemp]);
+  addEx('Probabilités', [probaPieceDe, probaQuiz]);
+  addEx('Tâche ouverte', [openCloture, openAquarium]);
 })(typeof window !== 'undefined' ? window : globalThis);
