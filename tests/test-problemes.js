@@ -22,6 +22,8 @@ for (const id of Object.keys(PB.GENS)) for (let s = 1; s <= 500; s++) {
     if (!(gp.score > 0 && gp.score < ex.pts)) bad(id, `s${s} démarche partielle ${gp.score}`);
   }
 }
+// Chaque exercice a son propre identifiant (sinon un exercice en remplacerait un autre)
+{ const nb = PB.SLOTS.reduce((t, sl) => t + sl.gens.length, 0); if (nb !== Object.keys(PB.GENS).length) bad('identifiants', `${nb} exercices pour ${Object.keys(PB.GENS).length} identifiants : un identifiant est en double`); }
 // Barème : chaque exercice garde les points de son emplacement, et un sujet vaut 14 points
 for (const sl of PB.SLOTS) { const pts = new Set(sl.gens.map(g => { globalThis.M.setSeed(3); const e = g(); if (e.type !== 'open') { const t = e.parts.reduce((u, p) => u + Object.values(p.pts).reduce((w, x) => w + x, 0), 0); if (Math.abs(t - e.pts) > 1e-9) bad(e.id, `barème des questions ${t} ≠ ${e.pts}`); } return e.pts; })); if (pts.size !== 1) bad(sl.name, `emplacement aux barèmes différents : ${[...pts]}`); }
 { const tot = PB.SLOTS.reduce((t, sl) => { globalThis.M.setSeed(3); return t + sl.gens[0]().pts; }, 0); if (Math.abs(tot - 14) > 1e-9) bad('sujet', `total ${tot} ≠ 14`); }
