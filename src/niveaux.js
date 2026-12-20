@@ -114,6 +114,52 @@
   };
   B.NOTIONS.unshift(deci); B.byId.deci = deci;
 
+  /* Semaine du 20 décembre 2026 : cinq modèles de plus sur les nombres décimaux */
+  deci.gens.push(
+    { id: 'dc-encadr', cls: '6e', lv: [1, 2], auto: true, f(L) {
+      const k = L === 1 ? 1 : 10; let x; do { x = dec(R(1001, 99989) / 1000, 3); } while (dec(x * k, 6) === Math.floor(dec(x * k, 6)));
+      const lo = dec(Math.floor(x * k) / k, 1), hi = dec(lo + 1 / k, 1);
+      return { html: `Encadrer ${n(x)} ${L === 1 ? 'entre deux nombres entiers consécutifs' : 'au dixième près (entre deux nombres qui ont un seul chiffre après la virgule et qui se suivent)'}. Quel est le plus petit des deux nombres ?<br>… &lt; ${n(x)} &lt; …`, v: lo, ans: a(lo),
+        corr: `${n(dec(lo, 1))} &lt; ${n(x)} &lt; ${n(hi)}. Le plus petit nombre est ${n(dec(lo, 1))}.`,
+        errs: errsF(lo, [{ v: hi, m: 'On demande le plus petit des deux nombres.' }, { v: dec(Math.round(x * k) / k, 1), m: 'Il ne s’agit pas d’arrondir : on cherche le nombre juste en dessous.' }]),
+        hints: H(L === 1 ? 'Regarde la partie entière.' : 'Garde un seul chiffre après la virgule, sans arrondir.', L === 1 ? 'Le plus petit entier est la partie entière du nombre.' : 'On coupe après le chiffre des dixièmes.', L === 1 ? 'Exemple : 7 &lt; 7,48 &lt; 8.' : 'Exemple : 7,4 &lt; 7,48 &lt; 7,5.') };
+    } },
+    { id: 'dc-ordre', cls: '6e', lv: [2], auto: true, f() {
+      let u, d, c, vals; do { u = R(1, 9); d = R(1, 8); c = R(1, 9);
+      vals = shuffle([dec(u + d / 10, 2), dec(u + d / 10 + c / 100 - (c > 5 ? 0.1 : 0), 3), dec(u + 0.0 + d / 100, 3), dec(u + d / 10 + c / 1000, 4)]);
+      } while (new Set(vals).size < 4);
+      const asc = vals.slice().sort((x, y) => x - y), byLen = vals.slice().sort((x, y) => String(x).length - String(y).length || x - y);
+      const fmt = l => l.map(x => n(x)).join(' &lt; ');
+      return qcm(`Ranger dans l’ordre croissant : ${vals.map(x => n(x)).join(' ; ')}`, fmt(asc), [fmt(byLen), fmt(asc.slice().reverse()), fmt([asc[1], asc[0], asc[2], asc[3]]), fmt([asc[0], asc[2], asc[1], asc[3]])],
+        `On compare la partie entière, puis les dixièmes, puis les centièmes, puis les millièmes : ${fmt(asc)}. Un nombre qui a plus de chiffres n’est pas forcément plus grand.`,
+        H('Écris tous les nombres avec le même nombre de chiffres après la virgule (ajoute des zéros).', 'Compare ensuite chiffre par chiffre, de gauche à droite.', 'Exemple : 2,5 = 2,500 et 2,45 = 2,450, donc 2,45 &lt; 2,5.'));
+    } },
+    { id: 'dc-monnaie', cls: '6e', lv: [1, 2], auto: true, f(L) {
+      const nb = L === 1 ? 2 : 3, prix = Array.from({ length: nb }, () => dec(R(50, 1250) / 100, 2)), tot = dec(prix.reduce((s, x) => s + x, 0), 2), bil = [10, 20, 50, 100].find(b => b > tot + 0.5), v = dec(bil - tot, 2);
+      const objs = shuffle(['un cahier', 'une règle', 'un classeur', 'un stylo', 'une trousse', 'un compas']).slice(0, nb);
+      return { html: `Hugo achète ${objs.map((o, i) => `${o} à ${n(prix[i])} €`).map((t, i, l) => (i === 0 ? '' : i === l.length - 1 ? ' et ' : ', ') + t).join('')}. Il paie avec un billet de ${bil} €. Combien doit-on lui rendre ?`, v, suffix: '€', ans: a(v),
+        corr: `Total : ${prix.map(x => n(x)).join(' + ')} = ${n(tot)} €. Monnaie rendue : ${bil} − ${n(tot)} = ${n(v)} €.`,
+        errs: errsF(v, [{ v: tot, m: 'Ça, c’est le prix total. Il faut encore calculer ce qu’on rend sur le billet.' }, { v: dec(bil - prix[0], 2), m: 'Additionne d’abord tous les prix.' }]),
+        hints: H('Commence par calculer le prix total.', `Puis soustrais ce total de ${bil} €.`, 'Exemple : 3,40 € + 2,75 € = 6,15 € ; 10 − 6,15 = 3,85 €.') };
+    } },
+    { id: 'dc-moitie', cls: '6e', lv: [1, 2], auto: true, f(L) {
+      const t = L === 1 ? pick([['la moitié', 0.5], ['le double', 2]]) : pick([['le quart', 0.25], ['le triple', 3], ['le dixième', 0.1], ['la moitié', 0.5]]), x = dec(R(11, 999) / (L === 1 ? 10 : 100), 2), v = dec(x * t[1], 4);
+      return { html: `Calculer ${t[0]} de ${n(x)}.`, v, ans: a(v),
+        corr: `${t[0][0].toUpperCase() + t[0].slice(1)} de ${n(x)} : ${t[1] < 1 ? `${n(x)} ÷ ${n(1 / t[1])}` : `${n(x)} × ${t[1]}`} = ${n(v)}.`,
+        errs: errsF(v, [{ v: dec(t[1] < 1 ? x * (1 / t[1]) : x / t[1], 4), m: t[1] < 1 ? 'On partage : le résultat est plus petit.' : 'On multiplie : le résultat est plus grand.' }]),
+        hints: H(t[1] < 1 ? `${t[0][0].toUpperCase() + t[0].slice(1)}, c’est diviser par ${n(1 / t[1])}.` : `${t[0][0].toUpperCase() + t[0].slice(1)}, c’est multiplier par ${t[1]}.`, 'Calcule séparément la partie entière et la partie décimale.', 'Exemple : la moitié de 7,4 = 3,7.') };
+    } },
+    { id: 'dc-lettres', cls: '6e', lv: [1, 2], auto: true, f(L) {
+      const NOMS = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf'];
+      const u = R(1, 9), d = L === 1 ? R(1, 9) : 0, c = R(1, 9), m = L === 2 ? R(1, 9) : 0, v = dec(u + d / 10 + c / 100 + m / 1000, 3);
+      const parts = [`${NOMS[u]} unité${u > 1 ? 's' : ''}`]; if (d) parts.push(`${NOMS[d]} dixième${d > 1 ? 's' : ''}`); parts.push(`${NOMS[c]} centième${c > 1 ? 's' : ''}`); if (m) parts.push(`${NOMS[m]} millième${m > 1 ? 's' : ''}`);
+      return { html: `Écrire en chiffres le nombre : <b>${parts.slice(0, -1).join(', ')} et ${parts[parts.length - 1]}</b>.`, v, form: 'dec', ans: a(v),
+        corr: `${parts.join(', ')} : ${n(v)}.${d === 0 ? ' Il y a 0 dixième : on écrit un 0 juste après la virgule.' : ''}`,
+        errs: errsF(v, [{ v: dec(u + c / 10 + m / 100, 3), m: 'Attention : il n’y a pas de dixièmes, il faut un 0 au rang des dixièmes.' }, { v: dec(u + d / 10 + c / 10, 3), m: 'Chaque rang a sa place : dixièmes, puis centièmes, puis millièmes.' }]),
+        hints: H('Fais un tableau : unités, dixièmes, centièmes, millièmes.', 'Place chaque chiffre dans sa colonne, et mets 0 dans une colonne vide.', 'Exemple : trois unités et sept centièmes = 3,07.') };
+    } }
+  );
+
   B.byId.angles.gens.push(
     { id: 'an-nat', lv: [1], auto: false, f() {
       const x = pick([R(5, 85), 90, R(95, 175), 180]), good = x < 90 ? 'aigu' : x === 90 ? 'droit' : x < 180 ? 'obtus' : 'plat';

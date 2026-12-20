@@ -584,4 +584,189 @@
   addEx('Fonctions', [foncCuve, foncTemp]);
   addEx('Probabilités', [probaPieceDe, probaQuiz]);
   addEx('Tâche ouverte', [openCloture, openAquarium]);
+
+  /* =====================================================================
+     Semaine du 20 décembre 2026
+     ===================================================================== */
+
+  /* ---------------- Géométrie (3,5 points) ---------------- */
+  function geoRiviere() {
+    const [t0, t1, t2] = pick([[3, 4, 5], [6, 8, 10], [5, 12, 13], [9, 12, 15]]), right = R(0, 2) > 0, AM = t0, MN = t1, AN = right ? t2 : t2 + 1, k = pick([3, 4, 5, 6]), AB = AM * k, BC = MN * k, AC = AN * k;
+    return { id: 'geo-riv', title: 'Géométrie : la largeur de la rivière', pts: 3.5, dom: 'eg',
+      intro: `Pour estimer la largeur BC d’une rivière, on a planté des piquets. Les points A, M, B sont alignés, ainsi que les points A, N, C, et les droites (MN) et (BC) sont parallèles. On a mesuré : <b>AM = ${AM} m</b>, <b>AB = ${AB} m</b>, <b>MN = ${MN} m</b> et <b>AN = ${AN} m</b>.`,
+      parts: [
+        { id: 'p1', q: '1. Calculer la largeur BC de la rivière.', pts: { prop: .5, pose: .5, res: 1 },
+          prop: { choices: PROP_GEO, ok: [2] }, pose: { lead: 'BC =', exp: () => BC, ans: `${MN}*${AB}/${AM}` },
+          res: { lead: 'BC =', exp: () => BC, unit: 'm', units: ['m', 'cm', 'km'], ans: String(BC) },
+          corr: `Les droites (MN) et (BC) sont parallèles : d’après le théorème de Thalès, AM/AB = AN/AC = MN/BC, soit ${AM}/${AB} = ${MN}/BC. Donc BC = ${MN} × ${AB} ÷ ${AM} = ${BC} m.` },
+        { id: 'p2', q: '2. Calculer la longueur AC.', pts: { res: 1 },
+          res: { lead: 'AC =', exp: () => AC, unit: 'm', units: ['m', 'cm', 'km'], ans: String(AC) },
+          corr: `AN/AC = AM/AB, donc AC = ${AN} × ${AB} ÷ ${AM} = ${AC} m.` },
+        { id: 'p3', q: '3. Le triangle AMN est-il rectangle en M ?', pts: { res: .5 },
+          res: { lead: 'Réponse :', type: 'qcm', choices: ['Oui', 'Non'], correct: () => right ? 0 : 1, ans: right ? '0' : '1' },
+          corr: `AN² = ${AN * AN} et AM² + MN² = ${AM * AM} + ${MN * MN} = ${AM * AM + MN * MN}. ${right ? 'Égalité : d’après la réciproque du théorème de Pythagore, AMN est rectangle en M.' : 'Pas d’égalité : AMN n’est pas rectangle.'}` }
+      ] };
+  }
+  function geoBallon() {
+    const r = R(5, 15), V = 4 / 3 * Math.PI * r ** 3, S = 4 * Math.PI * r * r, k = pick([2, 3]), V2 = V * k ** 3;
+    return { id: 'geo-bal', title: 'Géométrie : le ballon', pts: 3.5, dom: 'gm',
+      intro: `Un ballon a la forme d’une boule de rayon <b>${r} cm</b>. On rappelle : volume d’une boule = 4/3 × π × r³ ; aire d’une sphère = 4 × π × r².`,
+      parts: [
+        { id: 'p1', q: '1. Calculer le volume du ballon, arrondi au cm³.', pts: { pose: .5, res: 1 },
+          pose: { lead: 'V =', exp: () => V, ans: `4/3*pi*${r}^3` },
+          res: { lead: 'V ≈', exp: () => V, round: 0, unit: 'cm³', units: ['cm³', 'cm²', 'cm'], ans: a(roundTo(V, 0)) },
+          corr: `V = 4/3 × π × ${r}³ ≈ ${n(roundTo(V, 0))} cm³.` },
+        { id: 'p2', q: '2. Calculer l’aire de l’enveloppe du ballon, arrondie au cm².', pts: { res: .75 },
+          res: { lead: 'Aire ≈', exp: () => S, round: 0, unit: 'cm²', units: ['cm²', 'cm³', 'cm'], ans: a(roundTo(S, 0)) },
+          corr: `A = 4 × π × ${r}² ≈ ${n(roundTo(S, 0))} cm².` },
+        { id: 'p3', q: `3. Un ballon géant a un rayon ${k} fois plus grand. Par combien son volume est-il multiplié ? En déduire son volume, arrondi au cm³.`, pts: { res: 1.25 },
+          res: { lead: 'V′ ≈', exp: V0 => V0.p1 * k ** 3, round: 0, unit: 'cm³', units: ['cm³', 'cm²', 'cm'], ans: a(roundTo(V2, 0)) },
+          corr: `C’est un agrandissement de rapport ${k} : les volumes sont multipliés par ${k}³ = ${k ** 3}. V′ ≈ ${n(roundTo(V, 0))} × ${k ** 3} ≈ ${n(roundTo(V2, 0))} cm³.` }
+      ] };
+  }
+
+  /* ---------------- Pourcentages (2,5 points) ---------------- */
+  function pctSalaire() {
+    const brut = R(18, 32) * 100, c = pick([20, 22, 23, 25]), net = brut * (1 - c / 100), t = pick([2, 3, 4, 5]), net2 = net * (1 + t / 100), loy = R(12, 25) * 25, part = loy / net2 * 100;
+    return { id: 'pct-sal', title: 'Pourcentages : le salaire', pts: 2.5, dom: 'nc',
+      intro: `Le salaire brut mensuel de Karim est de <b>${n(brut)} €</b>. Les cotisations sociales représentent <b>${c} %</b> du salaire brut ; le salaire net est ce qui reste.`,
+      parts: [
+        { id: 'p1', q: '1. Calculer le salaire net de Karim.', pts: { pose: .25, res: .5 }, pose: { lead: 'Calcul :', exp: () => net, ans: `${brut}*${a(1 - c / 100)}` },
+          res: { lead: 'Net =', exp: () => net, suffix: '€', ans: a(net) }, corr: `Il reste ${100 - c} % : ${n(brut)} × ${n(1 - c / 100)} = ${n(net)} €.` },
+        { id: 'p2', q: `2. Son salaire net augmente de ${t} %. Quel est son nouveau salaire net ?`, pts: { res: .75 },
+          res: { lead: 'Nouveau net =', exp: V => V.p1 * (1 + t / 100), round: 2, suffix: '€', ans: a(roundTo(net2, 2)) },
+          corr: `${n(net)} × ${n(1 + t / 100)} = ${n(roundTo(net2, 2))} €.` },
+        { id: 'p3', q: `3. Son loyer est de ${loy} €. Quel pourcentage de son nouveau salaire net représente-t-il ? Arrondir à l’unité.`, pts: { res: 1 },
+          res: { lead: 'Part ≈', exp: V => loy / V.p2 * 100, round: 0, suffix: '%', ans: a(roundTo(part, 0)) },
+          corr: `${loy} ÷ ${n(roundTo(net2, 2))} × 100 ≈ ${n(roundTo(part, 0))} %.` }
+      ] };
+  }
+  function pctVote() {
+    const I = R(8, 30) * 100, part = pick([60, 65, 70, 75, 80]), V = I * part / 100, nuls = R(1, 4) * 10, E = V - nuls, pA = pick([40, 45, 50, 55, 60]);
+    const vA = Math.round(E * pA / 100), pI = vA / I * 100;
+    return { id: 'pct-vot', title: 'Pourcentages : l’élection du conseil', pts: 2.5, dom: 'nc',
+      intro: `Dans une commune, <b>${n(I)} personnes</b> sont inscrites sur les listes électorales. Lors d’une élection, <b>${part} %</b> des inscrits ont voté. Parmi les votants, <b>${nuls}</b> ont voté blanc ou nul ; les autres votes sont dits « exprimés ».`,
+      parts: [
+        { id: 'p1', q: '1. Combien de personnes ont voté ?', pts: { res: .75 }, res: { lead: 'Votants :', exp: () => V, suffix: 'personnes', ans: String(V) }, corr: `${part} % de ${n(I)} : ${n(I)} × ${n(part / 100)} = ${n(V)} votants.` },
+        { id: 'p2', q: `2. La liste A a obtenu ${pA} % des votes exprimés. Combien de voix a-t-elle obtenues ? (Arrondir à l’unité.)`, pts: { res: .75 },
+          res: { lead: 'Voix :', exp: V0 => Math.round((V0.p1 - nuls) * pA / 100), suffix: 'voix', ans: String(vA) },
+          corr: `Exprimés : ${n(V)} − ${nuls} = ${n(E)}. ${pA} % de ${n(E)} : ${n(E)} × ${n(pA / 100)} = ${n(E * pA / 100)}${Number.isInteger(E * pA / 100) ? '' : `, soit ${n(vA)} voix`}.` },
+        { id: 'p3', q: '3. Quel pourcentage des inscrits a voté pour la liste A ? Arrondir au dixième.', pts: { res: 1 },
+          res: { lead: 'Pourcentage ≈', exp: V0 => V0.p2 / I * 100, round: 1, suffix: '%', ans: a(roundTo(pI, 1)) },
+          corr: `${n(vA)} ÷ ${n(I)} × 100 ≈ ${n(roundTo(pI, 1))} %. C’est bien moins que ${pA} %, car on compte aussi ceux qui n’ont pas voté.` }
+      ] };
+  }
+
+  /* ---------------- Statistiques (2 points) ---------------- */
+  function statPas() {
+    const N = 10, x = Array.from({ length: N }, () => R(40, 130) * 100), S = x.reduce((s, v) => s + v, 0), m = S / N, s = x.slice().sort((u, v) => u - v), med = (s[4] + s[5]) / 2, obj = pick([6000, 8000, 10000]), k = x.filter(v => v >= obj).length;
+    return { id: 'stat-pas', title: 'Statistiques : le podomètre', pts: 2, dom: 'df',
+      intro: `Le podomètre de Nadia a compté ses pas pendant 10 jours :<br>${x.map(v => n(v)).join(' ; ')}`,
+      parts: [
+        { id: 'p1', q: '1. Calculer le nombre moyen de pas par jour.', pts: { res: .75 }, res: { lead: 'Moyenne =', exp: () => m, suffix: 'pas', ans: a(m) }, corr: `Somme : ${n(S)}. Moyenne : ${n(S)} ÷ 10 = ${n(m)} pas.` },
+        { id: 'p2', q: '2. Déterminer la médiane de cette série.', pts: { res: .75 }, res: { lead: 'Médiane =', exp: () => med, suffix: 'pas', ans: a(med) },
+          corr: `Série rangée : ${s.map(v => n(v)).join(' ; ')}. 10 valeurs : médiane = moyenne des 5e et 6e valeurs = (${n(s[4])} + ${n(s[5])}) ÷ 2 = ${n(med)} pas.` },
+        { id: 'p3', q: `3. Son objectif est de faire au moins ${n(obj)} pas par jour. Combien de jours l’a-t-elle atteint ?`, pts: { res: .5 }, res: { lead: 'Jours :', exp: () => k, suffix: 'jours', ans: String(k) },
+          corr: `Valeurs supérieures ou égales à ${n(obj)} : ${k} jour${k > 1 ? 's' : ''}.` }
+      ] };
+  }
+  function statPointure() {
+    const xs = [36, 37, 38, 39, 40, 41, 42], ef = [R(1, 4), R(2, 6), R(3, 8), R(3, 8), R(2, 7), R(1, 5), R(1, 3)], N = ef.reduce((s, v) => s + v, 0), S = xs.reduce((s, v, i) => s + v * ef[i], 0), m = S / N, g = ef.slice(4).reduce((s, v) => s + v, 0), pc = g / N * 100;
+    return { id: 'stat-pt', title: 'Statistiques : les pointures', pts: 2, dom: 'df',
+      intro: `Un magasin de chaussures a relevé les pointures vendues dans la journée :${B.htable('Pointure', xs, 'Effectif', ef)}`,
+      parts: [
+        { id: 'p1', q: '1. Combien de paires ont été vendues ?', pts: { res: .5 }, res: { lead: 'Total :', exp: () => N, suffix: 'paires', ans: String(N) }, corr: `${ef.join(' + ')} = ${N} paires.` },
+        { id: 'p2', q: '2. Calculer la pointure moyenne, arrondie au dixième.', pts: { res: .75 }, res: { lead: 'Moyenne ≈', exp: V => S / V.p1, round: 1, ans: a(roundTo(m, 1)) },
+          corr: `(${xs.map((v, i) => `${v} × ${ef[i]}`).join(' + ')}) ÷ ${N} = ${S} ÷ ${N} ≈ ${n(roundTo(m, 1))}.` },
+        { id: 'p3', q: '3. Quel pourcentage des paires vendues a une pointure de 40 ou plus ? Arrondir à l’unité.', pts: { res: .75 }, res: { lead: 'Pourcentage ≈', exp: V => g / V.p1 * 100, round: 0, suffix: '%', ans: a(roundTo(pc, 0)) },
+          corr: `${ef.slice(4).join(' + ')} = ${g} paires sur ${N} : ${g} ÷ ${N} × 100 ≈ ${n(roundTo(pc, 0))} %.` }
+      ] };
+  }
+
+  /* ---------------- Fonctions (3 points) ---------------- */
+  function foncProg() {
+    const c = R(2, 6), x0 = R(c + 1, 9), y0 = x0 * x0 - c * c, x1 = R(c + 1, 12), y1 = x1 * x1 - c * c;
+    return { id: 'fonc-pg', title: 'Fonctions : un programme de calcul', pts: 3, dom: 'df',
+      intro: `Voici un programme de calcul :<br>• Choisir un nombre.<br>• Lui ajouter ${c}.<br>• Multiplier le résultat par la différence entre le nombre choisi et ${c}.<br>On note f(x) le résultat obtenu quand on choisit le nombre x.`,
+      parts: [
+        { id: 'p1', q: `1. Quel résultat obtient-on en choisissant ${x0} ?`, pts: { res: .5 }, res: { lead: 'Résultat :', exp: () => y0, ans: String(y0) }, corr: `(${x0} + ${c}) × (${x0} − ${c}) = ${x0 + c} × ${x0 - c} = ${y0}.` },
+        { id: 'p2', q: '2. Exprimer f(x) sous forme développée et réduite.', pts: { res: 1 }, res: { lead: 'f(x) =', f: x => x * x - c * c, form: 'dev', ans: `x^2-${c * c}` },
+          corr: `f(x) = (x + ${c})(x − ${c}) = x² − ${c}x + ${c}x − ${c * c} = x² − ${c * c}.` },
+        { id: 'p3', q: `3. Quel nombre positif faut-il choisir pour obtenir ${y1} ?`, pts: { res: 1 }, res: { lead: 'x =', exp: () => x1, ans: String(x1) },
+          corr: `x² − ${c * c} = ${y1}, donc x² = ${x1 * x1} et x = ${x1} (nombre positif).` },
+        { id: 'p4', q: '4. La fonction f est-elle affine ?', pts: { res: .5 }, res: { lead: 'Réponse :', type: 'qcm', choices: ['Oui', 'Non'], correct: () => 1, ans: '1' }, corr: `Non : f(x) = x² − ${c * c} contient x², ce n’est pas de la forme ax + b.` }
+      ] };
+  }
+  function foncTrain() {
+    const v = pick([120, 150, 180, 240, 300]), t1 = pick([0.5, 1.5, 2.5, 0.25]), D = v * R(2, 6) / 2;
+    return { id: 'fonc-tr', title: 'Fonctions : le train', pts: 3, dom: 'df',
+      intro: `Un train roule à la vitesse constante de <b>${v} km/h</b>. On note d(x) la distance parcourue, en km, au bout de x heures.`,
+      parts: [
+        { id: 'p1', q: '1. Exprimer d(x) en fonction de x.', pts: { res: .75 }, res: { lead: 'd(x) =', f: x => v * x, form: 'red', ans: `${v}x` }, corr: `Distance = vitesse × durée : d(x) = ${v}x.` },
+        { id: 'p2', q: `2. Calculer d(${n(t1)}).`, pts: { res: .75 }, res: { lead: `d(${n(t1)}) =`, exp: () => v * t1, suffix: 'km', ans: a(v * t1) }, corr: `d(${n(t1)}) = ${v} × ${n(t1)} = ${n(v * t1)} km.` },
+        { id: 'p3', q: `3. Combien de temps faut-il pour parcourir ${D} km ? (Réponse en heures.)`, pts: { res: 1 }, res: { lead: 'x =', exp: () => D / v, suffix: 'h', ans: a(D / v) },
+          corr: `${v}x = ${D}, donc x = ${D} ÷ ${v} = ${n(D / v)} h${Number.isInteger(D / v) ? '' : `, soit ${Math.floor(D / v)} h ${Math.round((D / v % 1) * 60)} min`}.` },
+        { id: 'p4', q: '4. La distance parcourue est-elle proportionnelle à la durée ?', pts: { res: .5 }, res: { lead: 'Réponse :', type: 'qcm', choices: ['Oui', 'Non'], correct: () => 0, ans: '0' }, corr: `Oui : d(x) = ${v}x, d est une fonction linéaire. Le coefficient ${v} est la vitesse.` }
+      ] };
+  }
+
+  /* ---------------- Probabilités (1,5 point) ---------------- */
+  function probaMot() {
+    const w = pick(['MATHEMATIQUES', 'PROBABILITE', 'GEOMETRIE', 'STATISTIQUES', 'BREVET', 'COLLEGE']), N = w.length, cnt = ch => [...w].filter(x => x === ch).length;
+    const L1 = pick([...new Set(w)].filter(ch => cnt(ch) > 1).concat([...new Set(w)]).slice(0, 3)), voy = [...w].filter(ch => 'AEIOUY'.includes(ch)).length, abs = pick(['Z', 'W', 'K', 'X'].filter(ch => !w.includes(ch)));
+    return { id: 'proba-mot', title: 'Probabilités : les lettres du mot', pts: 1.5, dom: 'df',
+      intro: `On écrit chaque lettre du mot <b>${w}</b> sur un carton (${N} cartons). On mélange les cartons et on en tire un au hasard.`,
+      parts: [
+        { id: 'p1', q: `1. Quelle est la probabilité de tirer la lettre ${L1} ?`, pts: { res: .5 }, res: { lead: 'P =', exp: () => cnt(L1) / N, ans: `${cnt(L1)}/${N}` }, corr: `Il y a ${cnt(L1)} lettre${cnt(L1) > 1 ? 's' : ''} ${L1} sur ${N} : P = ${F(cnt(L1), N)}.` },
+        { id: 'p2', q: '2. Quelle est la probabilité de tirer une voyelle ?', pts: { res: .5 }, res: { lead: 'P =', exp: () => voy / N, ans: `${voy}/${N}` }, corr: `Voyelles (A, E, I, O, U, Y) : ${voy} sur ${N}. P = ${F(voy, N)}.` },
+        { id: 'p3', q: `3. Quelle est la probabilité de tirer la lettre ${abs} ?`, pts: { res: .5 }, res: { lead: 'P =', exp: () => 0, ans: '0' }, corr: `Il n’y a pas de ${abs} dans ${w} : c’est un événement impossible, P = 0.` }
+      ] };
+  }
+  function probaAjout() {
+    const r = R(2, 6), v = R(2, 6), j = R(2, 6), N = r + v + j, add = v + j - r;
+    if (add <= 0) return probaAjout();
+    return { id: 'proba-aj', title: 'Probabilités : rééquilibrer l’urne', pts: 1.5, dom: 'df',
+      intro: `Une urne contient <b>${r} boules rouges</b>, <b>${v} boules vertes</b> et <b>${j} boules jaunes</b>, indiscernables au toucher. On tire une boule au hasard.`,
+      parts: [
+        { id: 'p1', q: '1. Quelle est la probabilité de tirer une boule rouge ?', pts: { res: .5 }, res: { lead: 'P =', exp: () => r / N, ans: `${r}/${N}` }, corr: `${r} rouges sur ${N} boules : P = ${F(r, N)}.` },
+        { id: 'p2', q: '2. Quelle est la probabilité de ne pas tirer une boule jaune ?', pts: { res: .5 }, res: { lead: 'P =', exp: () => (N - j) / N, ans: `${N - j}/${N}` }, corr: `${r} + ${v} = ${N - j} boules ne sont pas jaunes : P = ${F(N - j, N)}.` },
+        { id: 'p3', q: '3. Combien de boules rouges faut-il ajouter pour que la probabilité de tirer une rouge soit égale à 1/2 ?', pts: { res: .5 }, res: { lead: 'Il faut ajouter', exp: () => add, suffix: 'boules', ans: String(add) },
+          corr: `Il faut autant de rouges que de boules d’autres couleurs (${v + j}). On ajoute ${v + j} − ${r} = ${add} boules rouges.` }
+      ] };
+  }
+
+  /* ---------------- Tâches ouvertes (1,5 point) ---------------- */
+  function openConfiture() {
+    const fr = R(3, 8), pr = pick([0.6, 0.75, 0.8, 1]), su = fr * pr, perte = pick([10, 15, 20]), tot = (fr + su) * (1 - perte / 100), pot = pick([0.25, 0.375, 0.5]), np = Math.floor(tot / pot + 1e-9);
+    return { id: 'open-cf', type: 'open', title: 'Tâche ouverte : la confiture', pts: 1.5, dom: 'gm',
+      intro: `Pour faire de la confiture, on utilise <b>${fr} kg</b> de fruits et une masse de sucre égale à <b>${n(pr * 100)} %</b> de la masse des fruits. Pendant la cuisson, le mélange perd <b>${perte} %</b> de sa masse. On remplit des pots de <b>${n(pot)} kg</b> (on ne garde que les pots pleins). Les fruits ont coûté 3 € le kg.<br><b>Combien de pots pleins peut-on remplir ?</b> Toute trace de recherche, même non aboutie, sera prise en compte.`,
+      qty: [
+        { key: 'su', label: 'Masse de sucre', unit: 'kg', units: ['kg', 'g'], exp: () => su },
+        { key: 'mel', label: 'Masse du mélange avant cuisson', unit: 'kg', units: ['kg', 'g'], exp: V => fr + V.su },
+        { key: 'cuit', label: 'Masse après cuisson', unit: 'kg', units: ['kg', 'g'], round: 3, exp: V => V.mel * (1 - perte / 100) },
+        { key: 'np', label: 'Nombre de pots pleins', suffix: 'pots', exp: V => Math.floor(V.cuit / pot + 1e-9) },
+        { key: 'px', label: 'Prix des fruits (inutile ici)', suffix: '€', exp: () => 3 * fr, useless: true }
+      ], final: 'np',
+      model: `Sucre : ${fr} × ${n(pr)} = ${n(su)} kg. Mélange : ${fr} + ${n(su)} = ${n(fr + su)} kg. Après cuisson : ${n(fr + su)} × ${n(1 - perte / 100)} = ${n(roundTo(tot, 3))} kg. Pots : ${n(roundTo(tot, 3))} ÷ ${n(pot)} ≈ ${n(roundTo(tot / pot, 2))}, donc ${np} pots pleins. Le prix des fruits ne sert pas.` };
+  }
+  function openPizza() {
+    const inv = R(15, 40), parts = pick([2, 3]), dec = pick([6, 8]), px = pick([9, 10, 11, 12]), seuil = 10, rem = 10, nbp = Math.ceil(inv * parts / dec - 1e-9), brut = nbp * px, tot = nbp > seuil ? brut * (1 - rem / 100) : brut;
+    return { id: 'open-pz', type: 'open', title: 'Tâche ouverte : la soirée pizza', pts: 1.5, dom: 'gm',
+      intro: `Pour la fête de fin d’année, <b>${inv} élèves</b> sont invités. On prévoit <b>${parts} parts</b> de pizza par élève. Chaque pizza est coupée en <b>${dec} parts</b> et coûte <b>${px} €</b>. Le pizzaiolo fait <b>${rem} % de remise</b> sur le total à partir de ${seuil + 1} pizzas achetées. La fête commence à 19 h.<br><b>Combien va coûter la commande ?</b> Toute trace de recherche, même non aboutie, sera prise en compte.`,
+      qty: [
+        { key: 'pa', label: 'Nombre de parts', suffix: 'parts', exp: () => inv * parts },
+        { key: 'nb', label: 'Nombre de pizzas', suffix: 'pizzas', exp: V => Math.ceil(V.pa / dec - 1e-9) },
+        { key: 'brut', label: 'Prix sans remise', suffix: '€', exp: V => V.nb * px },
+        { key: 'tot', label: 'Prix à payer', suffix: '€', round: 2, exp: V => V.nb > seuil ? V.brut * (1 - rem / 100) : V.brut },
+        { key: 'h', label: 'Heure de la fête (inutile ici)', suffix: 'h', exp: () => 19, useless: true }
+      ], final: 'tot',
+      model: `Parts : ${inv} × ${parts} = ${inv * parts}. Pizzas : ${inv * parts} ÷ ${dec} ${(inv * parts) % dec ? `≈ ${n(roundTo(inv * parts / dec, 2))}, il en faut ${nbp}` : `= ${nbp}`}. Prix : ${nbp} × ${px} = ${brut} €. ${nbp > seuil ? `Plus de ${seuil} pizzas : remise de ${rem} %, ${brut} × ${n(1 - rem / 100)} = ${n(roundTo(tot, 2))} €.` : `${nbp} pizzas seulement : pas de remise, ${brut} €.`} L’heure ne sert pas.` };
+  }
+
+  addEx('Géométrie', [geoRiviere, geoBallon]);
+  addEx('Pourcentages', [pctSalaire, pctVote]);
+  addEx('Statistiques', [statPas, statPointure]);
+  addEx('Fonctions', [foncProg, foncTrain]);
+  addEx('Probabilités', [probaMot, probaAjout]);
+  addEx('Tâche ouverte', [openConfiture, openPizza]);
 })(typeof window !== 'undefined' ? window : globalThis);
