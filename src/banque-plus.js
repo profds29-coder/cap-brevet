@@ -1591,4 +1591,423 @@
         hints: L === 4 ? [] : H('Repère le facteur qui apparaît deux fois.', `Mets (${f1}) en facteur, puis réduis ce qui reste dans le crochet.`, 'Exemple : (x + 1)(x + 2) + (x + 1)(2x − 5) = (x + 1)(3x − 3).') };
     } }
   ]);
+
+  /* =====================================================================
+     Semaine du 20 décembre 2026 — notions les moins fournies :
+     puissances, arithmétique, probabilités, fonctions, équations,
+     transformations, programmes en blocs
+     ===================================================================== */
+  add('pui', [
+    { id: 'p4-signe', cls: '4e', lv: [2, 3], auto: true, f(L) {
+      const b = R(2, 5), e = L === 2 ? R(2, 4) : R(3, 5), paren = R(0, 1) === 1, v = paren ? (-b) ** e : -(b ** e);
+      return { html: `Calculer : ${M_(paren ? `(−${b})${sup(e)}` : `−${b}${sup(e)}`)}`, v, ans: a(v),
+        corr: paren ? `(−${b})${sup(e)} = ${Array(e).fill(`(−${b})`).join(' × ')} = ${n(v)}. ${e % 2 ? 'Nombre impair de facteurs négatifs : résultat négatif.' : 'Nombre pair de facteurs négatifs : résultat positif.'}` : `Sans parenthèses, la puissance ne porte que sur ${b} : −${b}${sup(e)} = −(${Array(e).fill(b).join(' × ')}) = ${n(v)}.`,
+        errs: errsF(v, [{ v: -v, m: paren ? 'Compte les facteurs négatifs pour trouver le signe.' : 'Sans parenthèses, l’exposant ne s’applique pas au signe −.' }, { v: -b * e, m: `${b}${sup(e)} n’est pas ${b} × ${e}.` }]),
+        hints: H('L’exposant porte-t-il sur le signe − ?', paren ? 'Avec des parenthèses, on multiplie (−' + b + ') plusieurs fois par lui-même.' : 'Sans parenthèses, on calcule d’abord la puissance, puis on met le signe −.', 'Exemple : (−2)⁴ = 16 mais −2⁴ = −16.') };
+    } },
+    { id: 'p4-sci-cmp', cls: '4e', lv: [2, 3], auto: true, f(L) {
+      const m1 = roundTo(R(11, 99) / 10, 1), e1 = nz(-6, 9), sU = e => String(e).replace('-', '⁻').replace(/\d/g, d => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]); let m2, e2; do { m2 = roundTo(R(11, 99) / 10, 1); e2 = L === 2 ? e1 + nz(-2, 2) : e1; } while (m2 === m1);
+      const x = m1 * 10 ** e1, y = m2 * 10 ** e2, A = `${n(m1)} × 10${sU(e1)}`, Bx = `${n(m2)} × 10${sU(e2)}`, good = x > y ? A : Bx;
+      return { type: 'qcm', html: `Quel est le plus grand de ces deux nombres ?`, choices: [A, Bx], correct: x > y ? 0 : 1, ans: x > y ? '0' : '1',
+        corr: e1 !== e2 ? `On compare d’abord les puissances de 10 : 10${sup(Math.max(e1, e2))} &gt; 10${sup(Math.min(e1, e2))}. Le plus grand est ${good}.` : `Les puissances de 10 sont les mêmes : on compare ${n(m1)} et ${n(m2)}. Le plus grand est ${good}.`,
+        hints: H('En notation scientifique, on compare d’abord les exposants.', 'Si les exposants sont égaux, on compare les nombres devant.', 'Exemple : 2 × 10⁵ &gt; 9 × 10⁴.') };
+    } }
+  ]);
+
+  add('arith', [
+    { id: 'a3-irr', cls: '3e', lv: [3, 4], auto: true, f(L) {
+      const P = [2, 3, 5, 7], g = pick(L === 3 ? [6, 10, 12, 15, 14] : [18, 30, 42, 36, 45, 70]);
+      let u, w; do { u = pick([1, 2, 3, 5, 7, 11, 13]); w = pick([2, 3, 5, 7, 11, 13, 17]); } while (u === w || gcd(u, w) > 1);
+      const nu = u * g, de = w * g, dec2 = m => { const f = []; for (const p of [...P, 11, 13, 17]) while (m % p === 0) { f.push(p); m /= p; } return f.join(' × '); };
+      return { html: `En utilisant la décomposition en produit de facteurs premiers, rendre irréductible la fraction ${M_(F(nu, de))}.`, v: u / w, form: 'irr', ans: `${u}/${w}`,
+        corr: `${nu} = ${dec2(nu)} et ${de} = ${dec2(de)}. On simplifie par les facteurs communs (${dec2(g)} = ${g}) : ${F(nu, de)} = ${F(u, w)}.`,
+        errs: errsF(u / w, []), hints: L === 4 ? [] : H('Décompose le numérateur et le dénominateur en produit de facteurs premiers.', 'Barre les facteurs communs.', 'Exemple : 12/18 = (2 × 2 × 3)/(2 × 3 × 3) = 2/3.') };
+    } },
+    { id: 'a5-ndiv', cls: '5e', lv: [2, 3], auto: true, f(L) {
+      const N = pick(L === 2 ? [12, 15, 16, 18, 20, 21, 28, 30] : [24, 36, 40, 42, 45, 48, 60, 72]), divs = Array.from({ length: N }, (_, i) => i + 1).filter(d => N % d === 0), v = divs.length;
+      return { html: `Combien le nombre ${N} a-t-il de diviseurs (en comptant 1 et ${N}) ?`, v, ans: String(v),
+        corr: `On cherche les produits égaux à ${N} : ${divs.slice(0, Math.ceil(v / 2)).map(d => `${d} × ${N / d}`).join(' ; ')}. Les diviseurs sont ${divs.join(', ')} : il y en a ${v}.`,
+        errs: errsF(v, [{ v: v - 2, m: 'N’oublie pas 1 et ' + N + ' eux-mêmes.' }, { v: Math.ceil(v / 2), m: 'Chaque produit donne deux diviseurs.' }]),
+        hints: H('Cherche toutes les façons d’écrire ' + N + ' comme un produit de deux entiers.', 'Essaie 1, 2, 3, … et arrête-toi quand les facteurs se croisent.', 'Exemple : 12 = 1 × 12 = 2 × 6 = 3 × 4 → 6 diviseurs.') };
+    } }
+  ]);
+
+  add('proba', [
+    { id: 'p4-contr', cls: '4e', lv: [1, 2], auto: true, f(L) {
+      const ev = pick([['qu’il pleuve demain', 'qu’il ne pleuve pas demain'], ['que le bus soit en retard', 'que le bus ne soit pas en retard'], ['que l’équipe gagne le match', 'que l’équipe ne gagne pas le match'], ['que la pièce soit défectueuse', 'que la pièce ne soit pas défectueuse']]);
+      if (L === 1) { const p = roundTo(R(5, 95) / 100, 2), v = roundTo(1 - p, 2);
+        return { html: `La probabilité ${ev[0]} est ${n(p)}. Quelle est la probabilité ${ev[1]} ?`, v, ans: a(v),
+          corr: `Ce sont deux événements contraires : la somme de leurs probabilités vaut 1. 1 − ${n(p)} = ${n(v)}.`, errs: errsF(v, [{ v: p, m: 'On demande l’événement contraire.' }]),
+          hints: H('Les deux événements sont contraires.', 'P(contraire) = 1 − P(événement).', 'Exemple : 1 − 0,3 = 0,7.') }; }
+      const p = R(5, 95), v = 100 - p;
+      return { html: `Il y a ${p} % de chances ${ev[0]}. Quelle est, en pourcentage, la probabilité ${ev[1]} ?`, v, suffix: '%', ans: String(v),
+        corr: `Événements contraires : 100 − ${p} = ${v} %.`, errs: errsF(v, [{ v: p, m: 'On demande l’événement contraire.' }]),
+        hints: H('Les deux événements sont contraires.', 'Ensemble, ils font 100 %.', '') };
+    } },
+    { id: 'p3-remise', cls: '3e', lv: [3, 4], auto: true, f(L) {
+      const r = R(2, 6), b = R(2, 6), N = r + b, rem = L === 3, v = rem ? r * r / (N * N) : r * (r - 1) / (N * (N - 1));
+      return { html: `Une urne contient ${r} boules rouges et ${b} boules bleues. On tire une boule au hasard, ${rem ? 'on note sa couleur et on la remet dans l’urne' : 'on la garde (on ne la remet pas)'}, puis on tire une deuxième boule. Quelle est la probabilité d’obtenir deux boules rouges ? (Donner une fraction.)`, v, form: 'frac', ans: rem ? `${r * r}/${N * N}` : `${r * (r - 1)}/${N * (N - 1)}`,
+        corr: rem ? `Premier tirage : ${F(r, N)}. La boule est remise, donc deuxième tirage : ${F(r, N)} aussi. P = ${F(r, N)} × ${F(r, N)} = ${F(r * r, N * N)}.` : `Premier tirage : ${F(r, N)}. Il reste ${r - 1} rouge${r - 1 > 1 ? 's' : ''} sur ${N - 1} boules : ${F(r - 1, N - 1)}. P = ${F(r, N)} × ${F(r - 1, N - 1)} = ${F(r * (r - 1), N * (N - 1))}.`,
+        errs: errsF(v, [{ v: rem ? r * (r - 1) / (N * (N - 1)) : r * r / (N * N), m: rem ? 'La boule est remise : l’urne est la même au deuxième tirage.' : 'La boule n’est pas remise : il reste une boule de moins.' }, { v: 2 * r / N, m: 'On multiplie les probabilités des deux tirages, on ne les additionne pas.' }, { v: r / N, m: 'Il faut tenir compte des deux tirages.' }]),
+        hints: L === 4 ? [] : H('Calcule la probabilité de tirer une rouge au premier tirage, puis au deuxième.', 'Pour deux tirages successifs, on multiplie les probabilités (arbre).', '') };
+    } },
+    { id: 'p3-freq', cls: '3e', lv: [2, 3], auto: true, f(L) {
+      const N = pick([200, 500, 1000, 2000]), [obj, ev, p, truq] = pick([['une pièce', 'pile', 0.5, 'La pièce est truquée'], ['un dé à six faces', 'un 6', 1 / 6, 'Le dé est truqué'], ['un dé à quatre faces', 'un 1', 0.25, 'Le dé est truqué']]), k = Math.round(N * p) + nz(-N / 50, N / 50);
+      if (L === 2) { const v = k / N;
+        return { html: `On lance ${obj} ${n(N)} fois. On obtient ${ev} ${k} fois. Quelle est la fréquence d’apparition de ${ev} ? (Donner un nombre décimal.)`, v, ans: a(v),
+          corr: `Fréquence = ${k} ÷ ${n(N)} = ${n(v)}. Elle est proche de la probabilité théorique, ${p === 0.5 ? '0,5' : p === 0.25 ? '0,25' : '1/6 ≈ 0,167'} : plus on fait de lancers, plus la fréquence s’en rapproche.`,
+          errs: errsF(v, [{ v: p, m: 'On demande la fréquence observée, pas la probabilité.' }, { v: N / k, m: 'Fréquence = effectif ÷ nombre total de lancers.' }]), hints: H('Fréquence = nombre de fois où l’événement s’est produit ÷ nombre total d’essais.', `${k} ÷ ${N}.`, '') }; }
+      return qcm(`On lance ${obj} ${n(N)} fois et on obtient ${ev} ${k} fois. Que peut-on dire ?`, `La fréquence observée est proche de la probabilité, mais pas forcément égale`, [`${truq}, car la fréquence n’est pas exactement égale à la probabilité`, 'La probabilité est égale à la fréquence observée', 'Au prochain lancer, on est sûr d’obtenir ' + ev],
+        `Fréquence : ${k} ÷ ${n(N)} = ${n(k / N)}. Avec beaucoup de lancers, la fréquence se rapproche de la probabilité, sans être forcément égale. Un petit écart ne prouve pas que l’objet est truqué.`,
+        H('Compare la fréquence observée et la probabilité théorique.', 'Plus il y a de lancers, plus la fréquence se rapproche de la probabilité.', ''));
+    } }
+  ]);
+
+  add('stat', [
+    { id: 's3-etd', cls: '3e', lv: [2, 3], auto: true, f(L) {
+      const m = R(10, 14); let A, Bs; do { A = Array.from({ length: 5 }, () => m + R(-2, 2)); Bs = Array.from({ length: 5 }, () => m + R(-6, 6)); } while (Math.max(...A) - Math.min(...A) >= Math.max(...Bs) - Math.min(...Bs));
+      const eA = Math.max(...A) - Math.min(...A), eB = Math.max(...Bs) - Math.min(...Bs), sw = R(0, 1), [nA, nB] = sw ? ['Léa', 'Malik'] : ['Malik', 'Léa'];
+      if (L === 2) { const v = eB;
+        return { html: `Voici les notes de ${nB} : ${Bs.join(' ; ')}. Quelle est l’étendue de cette série ?`, v, ans: String(v), corr: `${Math.max(...Bs)} − ${Math.min(...Bs)} = ${v}.`,
+          errs: errsF(v, [{ v: Bs.reduce((s, x) => s + x, 0) / 5, m: 'L’étendue n’est pas la moyenne : plus grande valeur − plus petite.' }, { v: Math.max(...Bs), m: 'Il faut soustraire la plus petite valeur.' }]), hints: H('Étendue = plus grande valeur − plus petite valeur.', 'Repère le maximum et le minimum.', '') }; }
+      return qcm(`Notes de ${nA} : ${A.join(' ; ')}.<br>Notes de ${nB} : ${Bs.join(' ; ')}.<br>Qui a les résultats les plus réguliers ?`, nA, [nB, 'On ne peut pas savoir'],
+        `Étendue de ${nA} : ${eA}. Étendue de ${nB} : ${eB}. Plus l’étendue est petite, plus les notes sont regroupées : ${nA} est plus régulier${nA === 'Léa' ? 'e' : ''}.`,
+        H('Calcule l’étendue de chaque série.', 'Plus l’étendue est petite, plus la série est régulière.', ''));
+    } },
+    { id: 's4-cumul', cls: '4e', lv: [2, 3], auto: true, f(L) {
+      const xs = [0, 1, 2, 3, 4, 5], ef = xs.map(() => R(1, 9)), k = R(1, 4), N = ef.reduce((s, x) => s + x, 0), v = L === 2 ? ef.slice(0, k + 1).reduce((s, x) => s + x, 0) : N - ef.slice(0, k).reduce((s, x) => s + x, 0);
+      return { html: `On a relevé le nombre de jours d’absence des élèves d’un collège sur un mois :${htable('Jours', xs, 'Effectif', ef)}Combien d’élèves ont été absents ${L === 2 ? `au plus ${k} jour${k > 1 ? 's' : ''}` : `au moins ${k} jour${k > 1 ? 's' : ''}`} ?`, v, ans: String(v),
+        corr: L === 2 ? `« Au plus ${k} » : de 0 à ${k} jours. ${ef.slice(0, k + 1).join(' + ')} = ${v} élèves.` : `« Au moins ${k} » : de ${k} à 5 jours. ${ef.slice(k).join(' + ')} = ${v} élèves.`,
+        errs: errsF(v, [{ v: ef[k], m: `On compte aussi les autres valeurs, pas seulement ${k}.` }, { v: L === 2 ? v - ef[k] : v - ef[k], m: L === 2 ? `« Au plus ${k} » inclut ${k}.` : `« Au moins ${k} » inclut ${k}.` }]),
+        hints: H(L === 2 ? `« Au plus ${k} » veut dire ${k} ou moins.` : `« Au moins ${k} » veut dire ${k} ou plus.`, 'Additionne les effectifs correspondants.', '') };
+    } }
+  ]);
+
+  add('algo', [
+    { id: 'a5-var', cls: '5e', lv: [1, 2], auto: true, f(L) {
+      const x0 = R(2, 9), k = R(2, 6), c = R(1, 9), steps = L === 1 ? [['mettre a à ' + x0, s => ({ ...s, a: x0 })], [`mettre b à a + ${c}`, s => ({ ...s, b: s.a + c })], [`mettre a à b × ${k}`, s => ({ ...s, a: s.b * k })]]
+        : [['mettre a à ' + x0, s => ({ ...s, a: x0 })], [`mettre b à a × ${k}`, s => ({ ...s, b: s.a * k })], [`mettre a à b − ${c}`, s => ({ ...s, a: s.b - c })], ['mettre b à a + b', s => ({ ...s, b: s.a + s.b })]];
+      const ask = L === 1 ? 'a' : 'b', st = steps.reduce((s, [, f]) => f(s), {}), v = st[ask];
+      const sc = script(SB('ev', 'quand le drapeau est cliqué') + steps.map(([t]) => SB('va', t)).join('') + SB('lo', `dire ${ask}`));
+      const trace = steps.reduce((acc, [t, f]) => { acc.s = f(acc.s); acc.out.push(`${t} → a = ${acc.s.a ?? '…'}, b = ${acc.s.b ?? '…'}`); return acc; }, { s: {}, out: [] }).out;
+      return { html: `Voici un script :${sc}Quel nombre le programme affiche-t-il ?`, v, ans: String(v),
+        corr: `On suit les instructions dans l’ordre :<br>${trace.join('<br>')}<br>Le programme dit ${v}.`,
+        errs: errsF(v, [{ v: L === 1 ? x0 + c : x0 * k, m: 'Les instructions changent la valeur des variables : suis-les toutes, dans l’ordre.' }]),
+        hints: H('Fais un tableau avec la valeur de a et de b après chaque instruction.', '« mettre a à … » remplace l’ancienne valeur de a.', '') };
+    } },
+    { id: 'a6-dist', cls: '6e', lv: [1, 2], auto: true, f(L) {
+      const k = R(3, 9), a1 = R(2, 9) * 10, a2 = R(1, 5) * 10, v = L === 1 ? k * a1 : k * (a1 + a2);
+      const inner = L === 1 ? SB('mo', `avancer de ${a1}`) + SB('mo', 'tourner ↻ de 90 degrés') : SB('mo', `avancer de ${a1}`) + SB('mo', 'tourner ↻ de 90 degrés') + SB('mo', `avancer de ${a2}`) + SB('mo', 'tourner ↺ de 90 degrés');
+      const sc = script(SB('ev', 'quand le drapeau est cliqué') + SBloop(`répéter ${k} fois`, inner));
+      return { html: `Voici un script :${sc}Combien de pas le lutin a-t-il parcourus en tout ?`, v, suffix: 'pas', ans: String(v),
+        corr: `À chaque tour, il avance de ${L === 1 ? a1 : `${a1} + ${a2} = ${a1 + a2}`} pas (tourner ne le fait pas avancer). ${k} tours : ${k} × ${L === 1 ? a1 : a1 + a2} = ${v} pas.`,
+        errs: errsF(v, [{ v: L === 1 ? a1 : a1 + a2, m: 'La boucle est répétée ' + k + ' fois.' }, { v: L === 1 ? k * a1 + 90 * k : k * a1, m: L === 1 ? 'Tourner ne fait pas avancer le lutin.' : 'Il y a deux blocs « avancer » dans la boucle.' }]),
+        hints: H('Combien de pas le lutin avance-t-il pendant un tour de boucle ?', `Multiplie par le nombre de répétitions (${k}).`, '') };
+    } }
+  ]);
+
+  add('fonc', [
+    { id: 'f3-carre', cls: '3e', lv: [2, 3], auto: true, f(L) {
+      const k = L === 2 ? 1 : pick([2, 3, -1, -2]), b = nz(-6, 6), c = R(-9, 9), x = -R(1, 5), v = k * x * x + b * x + c;
+      return { html: `On considère la fonction ${M_(`f(x) = ${poly([k, b, c])}`)}. Calculer l’image de ${n(x)} par f.`, v, ans: a(v),
+        corr: `f(${n(x)}) = ${k === 1 ? '' : k === -1 ? '−' : n(k) + ' × '}${p(x)}² ${b < 0 ? '−' : '+'} ${Math.abs(b)} × ${p(x)}${c ? ` ${c < 0 ? '−' : '+'} ${Math.abs(c)}` : ''} = ${n(k * x * x)} ${b * x < 0 ? '−' : '+'} ${Math.abs(b * x)}${c ? ` ${c < 0 ? '−' : '+'} ${Math.abs(c)}` : ''} = ${n(v)}.`,
+        errs: errsF(v, [{ v: -k * x * x + b * x + c, m: `${p(x)}² = ${x * x} : un carré est toujours positif.` }, { v: k * 2 * x + b * x + c, m: 'x² = x × x, pas 2 × x.' }]),
+        hints: H(`Remplace chaque x par ${p(x)}, avec des parenthèses.`, `${p(x)}² = ${p(x)} × ${p(x)} = ${x * x}.`, 'Exemple : si f(x) = x² − 3x, f(−2) = 4 + 6 = 10.') };
+    } },
+    { id: 'f3-2pts', cls: '3e', lv: [3, 4], auto: true, f(L) {
+      const k = nz(-5, 5), b = nz(-9, 9), x1 = R(-3, 2), x2 = x1 + R(1, 4), y1 = k * x1 + b, y2 = k * x2 + b, askA = L === 3, v = askA ? k : b;
+      return { html: `f est une fonction affine telle que ${M_(`f(${n(x1)}) = ${n(y1)}`)} et ${M_(`f(${n(x2)}) = ${n(y2)}`)}. On écrit f(x) = ax + b. ${askA ? 'Calculer a.' : 'Calculer b.'}`, v, ans: a(v),
+        corr: `a = (f(${n(x2)}) − f(${n(x1)})) ÷ (${n(x2)} − ${p(x1)}) = (${n(y2)} − ${p(y1)}) ÷ ${x2 - x1} = ${n(k)}.${askA ? '' : ` Puis f(${n(x1)}) = ${n(k)} × ${p(x1)} + b = ${n(y1)}, donc b = ${n(y1)} − ${p(k * x1)} = ${n(b)}.`}`,
+        errs: errsF(v, askA ? [{ v: (x2 - x1) / (y2 - y1), m: 'a = écart des images ÷ écart des nombres, pas l’inverse.' }, { v: y2 / x2, m: 'f n’est pas linéaire : utilise les deux points.' }] : [{ v: y1, m: 'b est l’image de 0, pas de ' + n(x1) + '.' }]),
+        hints: L === 4 ? [] : H('Le coefficient a se calcule avec les deux points.', 'a = (f(x₂) − f(x₁)) ÷ (x₂ − x₁).', 'Exemple : f(1) = 5 et f(3) = 11 → a = 6 ÷ 2 = 3.') };
+    } }
+  ]);
+
+  add('eq', [
+    { id: 'e4-perim', cls: '4e', lv: [2, 3], auto: true, f(L) {
+      const x = R(2, 15), d = R(1, 9), P = 2 * (x + d + x), tri = L === 3, s = R(1, 6), P3 = 3 * x + 2 * s;
+      if (!tri) return { html: `Un rectangle a pour largeur x cm et pour longueur (x + ${d}) cm. Son périmètre est ${P} cm. Calculer x.`, v: x, suffix: 'cm', ans: String(x),
+        corr: `Périmètre : 2 × (x + x + ${d}) = 4x + ${2 * d}. On résout 4x + ${2 * d} = ${P} : 4x = ${P - 2 * d}, donc x = ${x} cm.`,
+        errs: errsF(x, [{ v: (P - d) / 2, m: 'Le périmètre compte deux longueurs et deux largeurs.' }, { v: P / 4, m: 'La longueur vaut x + ' + d + ' : n’oublie pas le ' + d + '.' }]),
+        hints: H('Exprime le périmètre en fonction de x.', `Périmètre = 2 × (largeur + longueur) = 4x + ${2 * d}.`, '') };
+      return { html: `Un triangle a des côtés de longueurs x, (x + ${s}) et (x + ${s}) cm. Son périmètre est ${P3} cm. Calculer x.`, v: x, suffix: 'cm', ans: String(x),
+        corr: `x + x + ${s} + x + ${s} = 3x + ${2 * s} = ${P3}, donc 3x = ${P3 - 2 * s} et x = ${x} cm.`,
+        errs: errsF(x, [{ v: (P3 - s) / 3, m: 'Il y a deux côtés de longueur x + ' + s + '.' }, { v: P3 / 3, m: 'N’oublie pas les + ' + s + '.' }]), hints: H('Additionne les trois côtés.', `On obtient 3x + ${2 * s}.`, '') };
+    } },
+    { id: 'e4-age', cls: '4e', lv: [3, 4], auto: true, f(L) {
+      const fr = R(3, 12), k = pick([2, 3, 4]), who = pick([['Léa', 'son frère'], ['Tom', 'sa sœur'], ['Inès', 'son cousin']]);
+      if (L === 3) { const tot = fr + k * fr;
+        return { html: `${who[0]} a ${k} fois l’âge de ${who[1]}. À eux deux, ils ont ${tot} ans. Quel âge a ${who[1]} ?`, v: fr, suffix: 'ans', ans: String(fr),
+          corr: `Si x est l’âge de ${who[1]}, ${who[0]} a ${k}x ans. x + ${k}x = ${tot}, soit ${k + 1}x = ${tot}, donc x = ${fr} ans.`,
+          errs: errsF(fr, [{ v: tot / k, m: `On additionne les deux âges : x + ${k}x = ${k + 1}x.` }, { v: k * fr, m: 'C’est l’âge de ' + who[0] + '.' }]), hints: H('Appelle x l’âge de ' + who[1] + '.', `${who[0]} a ${k}x ans ; écris l’équation de la somme.`, '') }; }
+      let f2, m2, ans; do { f2 = R(2, 12); ans = R(1, 15); m2 = k * f2 + (k - 1) * ans; } while (m2 - f2 < 18 || m2 > 60);
+      return { html: `Aujourd’hui, une mère a ${m2} ans et sa fille ${f2} ans. Dans combien d’années la mère aura-t-elle ${k} fois l’âge de sa fille ?`, v: ans, suffix: 'ans', ans: String(ans),
+        corr: `Dans x années : ${m2} + x = ${k}(${f2} + x), soit ${m2} + x = ${k * f2} + ${k}x, donc ${k - 1}x = ${m2 - k * f2} et x = ${ans} ans.`,
+        errs: errsF(ans, [{ v: (m2 - k * f2) / k, m: 'Développe bien ' + k + '(' + f2 + ' + x) : les deux termes sont multipliés par ' + k + '.' }]), hints: [] };
+    } }
+  ]);
+
+  add('transfo', [
+    { id: 't6-axes', cls: '6e', lv: [1], auto: true, f() {
+      const F6 = [['un carré', '4'], ['un rectangle (qui n’est pas un carré)', '2'], ['un losange (qui n’est pas un carré)', '2'], ['un triangle équilatéral', '3'], ['un triangle isocèle (non équilatéral)', '1'], ['un parallélogramme quelconque', '0'], ['un hexagone régulier', '6']], [nom, good] = pick(F6);
+      return qcm(`Combien d’axes de symétrie a ${nom} ?`, good, ['0', '1', '2', '3', '4', '6'].filter(x => x !== good),
+        `${nom[0].toUpperCase() + nom.slice(1)} a ${good} axe${+good > 1 ? 's' : ''} de symétrie.${nom.includes('rectangle') ? ' Les diagonales d’un rectangle ne sont pas des axes de symétrie.' : nom.includes('parallélogramme') ? ' Il a un centre de symétrie, mais pas d’axe.' : ''}`,
+        H('Imagine qu’on plie la figure : les deux moitiés doivent se superposer.', 'Teste les médiatrices des côtés et les diagonales.', ''));
+    } },
+    { id: 't5-symc', cls: '5e', lv: [1, 2], auto: true, f(L) {
+      const Q = L === 1 ? pick([['Par une symétrie centrale, l’image d’un segment de 6 cm est :', 'un segment de 6 cm', ['un segment de 3 cm', 'un segment de 12 cm', 'un point']], ['Par une symétrie centrale, l’image d’un angle de 40° est :', 'un angle de 40°', ['un angle de 140°', 'un angle de 80°', 'un angle de 320°']], ['Le centre O d’une symétrie centrale, pour un point A et son image A′, est :', 'le milieu de [AA′]', ['un point de la médiatrice de [AA′]', 'le point A′', 'un point quelconque']]])
+        : pick([['Par une symétrie centrale, l’image d’une droite (d) est :', 'une droite parallèle à (d)', ['une droite perpendiculaire à (d)', 'toujours la droite (d) elle-même', 'un segment']], ['Quelle figure a un centre de symétrie ?', 'un parallélogramme', ['un triangle isocèle', 'un trapèze quelconque', 'un triangle équilatéral']], ['Par une symétrie centrale, l’image d’un triangle d’aire 12 cm² a pour aire :', '12 cm²', ['24 cm²', '6 cm²', '48 cm²']]]);
+      return qcm(Q[0], Q[1], Q[2], `${Q[1][0].toUpperCase() + Q[1].slice(1)}. La symétrie centrale conserve les longueurs, les angles et les aires ; elle transforme une droite en une droite parallèle.`,
+        H('Une symétrie centrale, c’est un demi-tour autour du point O.', 'Elle conserve les longueurs, les angles et les aires.', ''));
+    } }
+  ]);
+
+  add('litt', [
+    { id: 'l5-ecr', cls: '5e', lv: [1, 2], auto: true, f(L) {
+      const k = R(2, 9), Q = L === 1 ? pick([[`${k} × x`, `${k}x`, [`${k} + x`, `x${k}`, `${k}x²`]], ['x × x', 'x²', ['2x', 'x + x', 'xx2']], [`x × ${k} × x`, `${k}x²`, [`${2 * k}x`, `${k}x`, `${k} + x²`]]])
+        : pick([[`x + x + x`, '3x', ['x³', '3 + x', 'x + 3']], [`${k}x + x`, `${k + 1}x`, [`${k}x²`, `${k + 1}x²`, `${k}x + 1`]], [`${k} × a × b`, `${k}ab`, [`${k} + ab`, `${k}a + b`, `ab${k}`]]]);
+      return qcm(`Écrire plus simplement : ${M_(Q[0])}`, Q[1], Q[2], Q[0].includes('+') ? `${Q[0]} = ${Q[1]} : dans une somme, on compte combien de fois on a x (x = 1x).` : `${Q[0]} = ${Q[1]}. On peut supprimer le signe × devant une lettre, et x × x s’écrit x².`,
+        H('Le signe × peut être sous-entendu entre un nombre et une lettre.', 'x × x = x² ; x + x = 2x.', 'Exemple : 5 × y = 5y.'));
+    } }
+  ]);
+
+  add('aire', [
+    { id: 'a4-pyr', cls: '4e', lv: [2, 3], auto: true, f(L) {
+      const c = R(2, 12), h = 3 * R(1, 8), base = L === 2 ? c * c : c * R(2, 9), v = base * h / 3, lw = L === 2 ? `une base carrée de côté ${c} cm` : `une base rectangulaire de ${c} cm sur ${base / c} cm`;
+      return { html: `Une pyramide a ${lw} et une hauteur de ${h} cm. Calculer son volume.`, v, suffix: 'cm³', ans: a(v),
+        corr: `V = aire de la base × hauteur ÷ 3 = ${L === 2 ? `${c}²` : `${c} × ${base / c}`} × ${h} ÷ 3 = ${base} × ${h} ÷ 3 = ${n(v)} cm³.`,
+        errs: errsF(v, [{ v: base * h, m: 'Pour une pyramide, on divise par 3.' }, { v: base * h / 2, m: 'On divise par 3, pas par 2.' }]),
+        hints: H('Volume d’une pyramide = aire de la base × hauteur ÷ 3.', `Aire de la base : ${base} cm².`, '') };
+    } }
+  ]);
+
+  add('conv', [
+    { id: 'c3-vmoy', cls: '3e', lv: [4], auto: true, f() {
+      const [v1, v2] = pick([[60, 90], [40, 60], [30, 60], [60, 120], [90, 45], [80, 120], [20, 30]]), d = pick([60, 90, 120, 180, 240]), t = d / v1 + d / v2, v = 2 * d / t;
+      return { html: `${Math.max(v1, v2) <= 30 ? 'Un cycliste' : 'Un automobiliste'} fait l’aller de ${d} km à ${v1} km/h, puis le retour à ${v2} km/h. Quelle est sa vitesse moyenne sur l’aller-retour ?`, v, suffix: 'km/h', ans: a(roundTo(v, 6)),
+        corr: `Durée de l’aller : ${d} ÷ ${v1} = ${n(roundTo(d / v1, 4))} h. Retour : ${d} ÷ ${v2} = ${n(roundTo(d / v2, 4))} h. Vitesse moyenne = distance totale ÷ durée totale = ${2 * d} ÷ ${n(roundTo(t, 4))} = ${n(roundTo(v, 4))} km/h (et non ${(v1 + v2) / 2} km/h).`,
+        errs: errsF(v, [{ v: (v1 + v2) / 2, m: 'On ne fait pas la moyenne des deux vitesses : vitesse moyenne = distance totale ÷ durée totale.' }]), hints: [] };
+    } }
+  ]);
+
+  add('frac', [
+    { id: 'f4-div', cls: '4e', lv: [2, 3], auto: true, f(L) {
+      let n1, d1, n2, d2; do { n1 = R(1, 9); d1 = R(2, 9); n2 = R(1, 9); d2 = R(2, 9); } while (gcd(n1, d1) > 1 || gcd(n2, d2) > 1 || n1 * d2 === d1 * n2);
+      const v = (n1 * d2) / (d1 * n2), A = L === 2 ? `${F(n1, d1)} ÷ ${F(n2, d2)}` : `${F(n1, d1)} ÷ ${n2}`, vv = L === 2 ? v : n1 / (d1 * n2);
+      return { html: `Calculer et donner le résultat sous forme de fraction irréductible : ${M_(A)}`, v: vv, form: 'irr', ans: L === 2 ? fa(n1 * d2, d1 * n2) : fa(n1, d1 * n2),
+        corr: L === 2 ? `Diviser par ${F(n2, d2)}, c’est multiplier par son inverse ${F(d2, n2)} : ${F(n1, d1)} × ${F(d2, n2)} = ${F(n1 * d2, d1 * n2)}${gcd(n1 * d2, d1 * n2) > 1 ? ' = ' + FR(n1 * d2, d1 * n2) : ''}.` : `Diviser par ${n2}, c’est multiplier par ${F(1, n2)} : ${F(n1, d1)} × ${F(1, n2)} = ${F(n1, d1 * n2)}${gcd(n1, d1 * n2) > 1 ? ' = ' + FR(n1, d1 * n2) : ''}.`,
+        errs: errsF(vv, L === 2 ? [{ v: n1 * n2 / (d1 * d2), m: 'Pour diviser, on multiplie par l’inverse de la deuxième fraction.' }, { v: d1 * n2 / (n1 * d2), m: 'C’est la deuxième fraction qu’on inverse, pas la première.' }] : [{ v: n1 * n2 / d1, m: 'Diviser par ' + n2 + ' rend le résultat plus petit : on multiplie le dénominateur.' }]),
+        hints: H('Diviser par un nombre, c’est multiplier par son inverse.', L === 2 ? `L’inverse de ${n2}/${d2} est ${d2}/${n2}.` : `L’inverse de ${n2} est 1/${n2}.`, 'Exemple : 2/3 ÷ 4/5 = 2/3 × 5/4 = 10/12 = 5/6.') };
+    } }
+  ]);
+
+  /* =====================================================================
+     Semaine du 27 décembre 2026 — 5e et 6e, proportionnalité en 4e-3e,
+     géométrie du brevet
+     ===================================================================== */
+  add('prop', [
+    { id: 'pr4-part', cls: '4e', lv: [2, 3], auto: true, f(L) {
+      const tot = pick([40, 50, 80, 120, 150, 200, 250, 400]), pc = L === 2 ? pick([10, 20, 25, 40, 75]) : pick([12, 15, 35, 45, 64, 85]), part = tot * pc / 100;
+      const [qui, quoi] = pick([['Sur les', 'élèves du collège, {p} sont demi-pensionnaires'], ['Sur les', 'arbres d’un verger, {p} sont des pommiers'], ['Sur les', 'billets vendus, {p} sont des billets à tarif réduit']]);
+      return { html: `${qui} ${tot} ${quoi.replace('{p}', n(part))}. Quel pourcentage cela représente-t-il ?`, v: pc, suffix: '%', ans: String(pc),
+        corr: `${n(part)} ÷ ${tot} × 100 = ${pc} %.`, errs: errsF(pc, [{ v: tot / part, m: 'On divise la partie par le total, puis on multiplie par 100.' }, { v: part, m: 'C’est l’effectif, pas le pourcentage.' }]),
+        hints: H('Pourcentage = partie ÷ total × 100.', `${n(part)} ÷ ${tot} × 100.`, 'Exemple : 6 sur 24 → 6 ÷ 24 × 100 = 25 %.') };
+    } },
+    { id: 'pr3-retour', cls: '3e', lv: [4], auto: false, calc: true, f() {
+      const t = pick([25, 100, 20, 50, 10, 60]), v = (1 - 1 / (1 + t / 100)) * 100;
+      return { html: `Un prix augmente de ${t} %. De quel pourcentage doit-il baisser pour revenir au prix de départ ? Arrondir au centième si besoin.`, v, round: 2, suffix: '%', ans: a(roundTo(v, 2)),
+        corr: `Coefficient de la hausse : ${n(1 + t / 100)}. Pour revenir au départ, on multiplie par 1 ÷ ${n(1 + t / 100)} ≈ ${n(roundTo(1 / (1 + t / 100), 4))}, soit une baisse d’environ ${n(roundTo(v, 2))} % (et non ${t} %).`,
+        errs: errsF(v, [{ v: t, m: 'Une baisse de ' + t + ' % ne compense pas une hausse de ' + t + ' % : elle porte sur un prix plus grand.' }]), hints: [] };
+    } },
+    { id: 'pr4-qt', cls: '4e', lv: [2, 3], auto: true, f(L) {
+      const [u1, u2, ctx] = pick([['L', 'min', 'Un robinet remplit {a} L d’eau en {b} minutes. Combien de litres remplit-il en {c} minutes ?'], ['g', 'personnes', 'Une recette demande {a} g de farine pour {b} personnes. Combien en faut-il pour {c} personnes ?'], ['€', 'm', 'Un tissu coûte {a} € pour {b} m. Combien coûtent {c} m ?']]);
+      const b = pick([4, 5, 6, 8, 10]), k = L === 2 ? R(2, 9) : R(3, 30) / 4, a0 = roundTo(b * k, 2), c = R(3, 15), v = roundTo(c * k, 4);
+      return { html: ctx.replace('{a}', n(a0)).replace('{b}', b).replace('{c}', c), v, suffix: u1, ans: a(v),
+        corr: `Produit en croix : ${n(a0)} × ${c} ÷ ${b} = ${n(v)} ${u1}.`, errs: errsF(v, [{ v: roundTo(b * c / a0, 4), m: 'Vérifie le produit en croix : ' + n(a0) + ' × ' + c + ' ÷ ' + b + '.' }, { v: roundTo(a0 + c - b, 4), m: 'C’est une situation de proportionnalité : on ne peut pas ajouter.' }]),
+        hints: H('Fais un tableau de proportionnalité.', 'Produit en croix : a × c ÷ b.', '') };
+    } }
+  ]);
+
+  add('angles', [
+    { id: 'an5-constr', cls: '5e', lv: [1, 2], auto: true, f(L) {
+      const x = R(2, 12), y = R(2, 12), ok = R(0, 1) === 1, z = ok ? R(Math.abs(x - y) + 1, x + y - 1) : (L === 1 ? x + y + R(1, 5) : x + y);
+      const s = shuffle([x, y, z]), big = Math.max(...s), oth = s.filter((_, i) => i !== s.indexOf(big));
+      return { type: 'qcm', html: `Peut-on construire un triangle dont les côtés mesurent ${s.join(' cm, ')} cm ?`, choices: YN, correct: ok ? 0 : 1, ans: ok ? '0' : '1',
+        corr: `Le plus grand côté mesure ${big} cm. ${oth[0]} + ${oth[1]} = ${oth[0] + oth[1]}. ${ok ? `${big} &lt; ${oth[0] + oth[1]} : le triangle est constructible.` : big === oth[0] + oth[1] ? `${big} = ${oth[0] + oth[1]} : les trois points sont alignés, ce n’est pas un vrai triangle.` : `${big} &gt; ${oth[0] + oth[1]} : le triangle n’est pas constructible.`}`,
+        hints: H('Compare le plus grand côté à la somme des deux autres.', 'Inégalité triangulaire : le plus grand côté doit être strictement plus petit que la somme des deux autres.', '') };
+    } },
+    { id: 'an5-quad', cls: '5e', lv: [2, 3], auto: true, f(L) {
+      let a1, a2, a3, v; do { a1 = R(50, 130); a2 = R(50, 130); a3 = R(40, 130); v = 360 - a1 - a2 - a3; } while (v < 20 || v > 170);
+      return { html: `Dans un quadrilatère ABCD, Â = ${a1}°, B̂ = ${a2}° et Ĉ = ${a3}°. Combien mesure D̂ ?`, v, suffix: '°', ans: String(v),
+        corr: `Un quadrilatère se découpe en deux triangles : la somme de ses angles vaut 2 × 180 = 360°. D̂ = 360 − ${a1} − ${a2} − ${a3} = ${v}°.`,
+        errs: errsF(v, [{ v: 180 - a1 - a2 - a3, m: 'Dans un quadrilatère, la somme des angles vaut 360°, pas 180°.' }]),
+        hints: H('Coupe le quadrilatère en deux triangles par une diagonale.', 'La somme des angles vaut 360°.', '') };
+    } },
+    { id: 'an6-bis', cls: '6e', lv: [1, 2], auto: true, f(L) {
+      const x = 2 * R(15, 85), v = L === 1 ? x / 2 : x;
+      return { html: L === 1 ? `La demi-droite [Oz) est la bissectrice de l’angle xOy, qui mesure ${x}°. Combien mesure l’angle xOz ?` : `La demi-droite [Oz) est la bissectrice de l’angle xOy. L’angle xOz mesure ${x / 2}°. Combien mesure l’angle xOy ?`, v, suffix: '°', ans: String(v),
+        corr: `La bissectrice partage l’angle en deux angles égaux. ${L === 1 ? `${x} ÷ 2 = ${v}°.` : `${x / 2} × 2 = ${v}°.`}`,
+        errs: errsF(v, [{ v: L === 1 ? x : x / 4, m: L === 1 ? 'La bissectrice coupe l’angle en deux.' : 'L’angle xOy est le double de xOz.' }]),
+        hints: H('La bissectrice partage un angle en deux angles de même mesure.', L === 1 ? 'On divise par 2.' : 'On multiplie par 2.', '') };
+    } }
+  ]);
+
+  add('pyth', [
+    { id: 'py4-perim', cls: '4e', lv: [2, 3], auto: true, f(L) {
+      const [x, y, z] = pick(TRIPLES), k = pick([1, 2, 3]), A = x * k, Bc = y * k, C = z * k, T = pick(B.TRI), [P, Q, S] = T.split('');
+      if (L === 2) return { html: `Le triangle ${T} est rectangle en ${Q}, avec ${P}${Q} = ${A} cm et ${Q}${S} = ${Bc} cm. Calculer son périmètre.`, v: A + Bc + C, suffix: 'cm', ans: String(A + Bc + C),
+        corr: `D’abord l’hypoténuse : ${P}${S}² = ${A}² + ${Bc}² = ${C * C}, donc ${P}${S} = ${C} cm. Périmètre : ${A} + ${Bc} + ${C} = ${A + Bc + C} cm.`,
+        errs: errsF(A + Bc + C, [{ v: A + Bc, m: 'Il manque le troisième côté : calcule-le avec Pythagore.' }, { v: A * Bc / 2, m: 'C’est l’aire, pas le périmètre.' }]), hints: H('Il faut d’abord trouver le troisième côté.', 'Pythagore, puis on additionne les trois côtés.', '') };
+      return { html: `Le triangle ${T} est rectangle en ${Q}, avec ${P}${S} = ${C} cm et ${Q}${S} = ${Bc} cm. Calculer son aire.`, v: A * Bc / 2, suffix: 'cm²', ans: a(A * Bc / 2),
+        corr: `${P}${Q}² = ${C}² − ${Bc}² = ${A * A}, donc ${P}${Q} = ${A} cm. Aire = ${A} × ${Bc} ÷ 2 = ${n(A * Bc / 2)} cm².`,
+        errs: errsF(A * Bc / 2, [{ v: C * Bc / 2, m: `[${P}${S}] est l’hypoténuse : la hauteur est [${P}${Q}].` }, { v: A * Bc, m: 'Aire d’un triangle : on divise par 2.' }]), hints: H(`Calcule d’abord ${P}${Q} avec Pythagore.`, `Les côtés de l’angle droit servent de base et de hauteur.`, '') };
+    } },
+    { id: 'py3-cone', cls: '3e', lv: [3, 4], auto: false, calc: true, f(L) {
+      const r = R(3, 12), h = R(4, 20), g = Math.hypot(r, h), V = Math.PI * r * r * h / 3;
+      if (L === 3) return { html: `Un cône de révolution a pour rayon de base ${r} cm et pour hauteur ${h} cm. Calculer la longueur de sa génératrice (le segment qui relie le sommet à un point du cercle de base), arrondie au dixième.`, v: g, round: 1, suffix: 'cm', ans: a(roundTo(g, 1)),
+        corr: `La hauteur, le rayon et la génératrice forment un triangle rectangle. g² = ${h}² + ${r}² = ${h * h + r * r}, donc g ≈ ${n(roundTo(g, 1))} cm.`,
+        errs: errsF(g, [{ v: r + h, m: 'Utilise le théorème de Pythagore.' }]), hints: H('Repère le triangle rectangle : hauteur, rayon, génératrice.', 'La génératrice est l’hypoténuse.', '') };
+      const g2 = R(r + 2, r + 15), h2 = Math.sqrt(g2 * g2 - r * r), V2 = Math.PI * r * r * h2 / 3;
+      return { html: `Un cône de révolution a pour rayon de base ${r} cm et une génératrice de ${g2} cm. Calculer son volume, arrondi au cm³.`, v: V2, round: 0, suffix: 'cm³', ans: a(roundTo(V2, 0)),
+        corr: `Hauteur : h² = ${g2}² − ${r}² = ${g2 * g2 - r * r}, h ≈ ${n(roundTo(h2, 3))} cm. V = π × ${r}² × h ÷ 3 ≈ ${n(roundTo(V2, 0))} cm³.`,
+        errs: errsF(V2, [{ v: Math.PI * r * r * g2 / 3, m: 'La génératrice n’est pas la hauteur : calcule d’abord la hauteur avec Pythagore.' }]), hints: [] };
+    } },
+    { id: 'py4-hyp', cls: '4e', lv: [1], auto: true, f() {
+      const T = pick(B.TRI), [A, Bb, C] = T.split(''), r = pick([A, Bb, C]), o = [A, Bb, C].filter(x => x !== r), hyp = `[${o[0]}${o[1]}]`;
+      return qcm(`Le triangle ${T} est rectangle en ${r}. Quelle est son hypoténuse ?`, hyp, [`[${o[0]}${r}]`, `[${r}${o[1]}]`, 'On ne peut pas savoir sans les longueurs'],
+        `L’hypoténuse est le côté opposé à l’angle droit, donc opposé au sommet ${r} : c’est ${hyp}. C’est le plus long côté.`,
+        H('L’hypoténuse est en face de l’angle droit.', `L’angle droit est en ${r} : cherche le côté qui ne passe pas par ${r}.`, ''));
+    } }
+  ]);
+
+  add('thales', [
+    { id: 'th3-ordre', cls: '3e', lv: [3], auto: true, f() {
+      const ok = R(0, 1) === 1, [u, d] = pick([[2, 5], [3, 7], [1, 3], [3, 4]]), AB = d * R(1, 3), AM = u * AB / d, AC = d * R(2, 4), AN = u * AC / d;
+      return { type: 'qcm', html: `Les points A, M, B sont alignés, ainsi que A, N, C. On a AM = ${n(AM)}, AB = ${AB}, AN = ${n(AN)} et AC = ${AC} (en cm). ${ok ? 'M est sur [AB] et N est sur [AC].' : 'M est sur [AB], mais N est sur la demi-droite opposée à [AC), de l’autre côté de A.'} Les droites (MN) et (BC) sont-elles parallèles ?`, choices: YN, correct: ok ? 0 : 1, ans: ok ? '0' : '1',
+        corr: `AM/AB = ${n(AM)}/${AB} = ${F(u, d)} et AN/AC = ${n(AN)}/${AC} = ${F(u, d)} : les rapports sont égaux. ${ok ? 'Les points sont dans le même ordre : d’après la réciproque du théorème de Thalès, (MN) // (BC).' : 'Mais les points ne sont pas dans le même ordre : on ne peut pas appliquer la réciproque, et (MN) n’est pas parallèle à (BC).'}`,
+        hints: H('Calcule AM/AB et AN/AC.', 'La réciproque demande aussi que les points soient alignés dans le même ordre.', '') };
+    } }
+  ]);
+
+  add('trigo', [
+    { id: 'tr3-iso', cls: '3e', lv: [4], auto: false, calc: true, f() {
+      const b = 2 * R(3, 12), c = R(b / 2 + 1, b + 8), v = Math.acos((b / 2) / c) / DEG;
+      return { html: `Le triangle ABC est isocèle en A, avec AB = AC = ${c} cm et BC = ${b} cm. Calculer l’angle ABC, arrondi au degré. (Indice : la hauteur issue de A coupe [BC] en son milieu H.)`, v, round: 0, suffix: '°', ans: a(roundTo(v, 0)),
+        corr: `Le triangle ABH est rectangle en H, avec BH = ${b} ÷ 2 = ${b / 2} cm. cos(ABC) = BH ÷ AB = ${b / 2} ÷ ${c}, donc ABC ≈ ${n(roundTo(v, 0))}°.`,
+        errs: errsF(v, [{ v: Math.acos(b / c > 1 ? 1 : b / c) / DEG, m: 'BH vaut la moitié de BC.' }]), hints: [] };
+    } }
+  ]);
+
+  add('calc', [
+    { id: 'c5-somme', cls: '5e', lv: [1, 2], auto: true, f(L) {
+      const k = L === 1 ? 4 : 6, xs = Array.from({ length: k }, () => nz(-15, 15)), v = xs.reduce((s, x) => s + x, 0), pos = xs.filter(x => x > 0).reduce((s, x) => s + x, 0), neg = v - pos;
+      return { html: `Calculer : ${M_(xs.map((x, i) => i === 0 ? n(x) : (x < 0 ? `− ${-x}` : `+ ${x}`)).join(' '))}`, v, ans: a(v),
+        corr: `On regroupe les nombres positifs (${n(pos)}) et les nombres négatifs (${n(neg)}) : ${n(pos)} ${neg < 0 ? `− ${-neg}` : `+ ${neg}`} = ${n(v)}.`,
+        errs: errsF(v, [{ v: xs.reduce((s, x) => s + Math.abs(x), 0), m: 'Attention aux signes −.' }]), hints: H('Regroupe les nombres positifs d’un côté, les négatifs de l’autre.', 'Additionne chaque groupe, puis fais la différence.', 'Exemple : 5 − 3 + 8 − 6 = 13 − 9 = 4.') };
+    } },
+    { id: 'c6-mental', cls: '6e', lv: [1, 2], auto: true, f(L) {
+      const [op, f, txt] = L === 1 ? pick([['× 10', 10, 'multiplier par 10'], ['× 0,5', 0.5, 'multiplier par 0,5, c’est prendre la moitié'], ['× 11', 11, 'multiplier par 11, c’est multiplier par 10 puis ajouter le nombre']]) : pick([['× 0,25', 0.25, 'multiplier par 0,25, c’est prendre le quart'], ['× 1,5', 1.5, 'multiplier par 1,5, c’est ajouter la moitié'], ['× 99', 99, 'multiplier par 99, c’est multiplier par 100 puis enlever le nombre'], ['× 0,1', 0.1, 'multiplier par 0,1, c’est diviser par 10']]);
+      const x = f === 0.25 ? 4 * R(3, 25) : f === 0.5 || f === 1.5 ? 2 * R(6, 49) : R(12, 89), v = roundTo(x * f, 4);
+      return { html: `Calculer de tête : ${M_(`${x} ${op}`)}`, v, ans: a(v), corr: `${txt[0].toUpperCase() + txt.slice(1)} : ${x} ${op} = ${n(v)}.`,
+        errs: errsF(v, [{ v: roundTo(x / f, 4), m: 'Attention au sens : on multiplie.' }]), hints: H(txt[0].toUpperCase() + txt.slice(1) + '.', 'Décompose le calcul en étapes simples.', '') };
+    } }
+  ]);
+
+  add('eq', [
+    { id: 'e5-tete', cls: '5e', lv: [1], auto: true, f() {
+      const x = R(2, 15), t = R(0, 2), c = R(2, 9), eq = [`x + ${c} = ${x + c}`, `${c}x = ${c * x}`, `x − ${c} = ${x - c}`][t];
+      return { html: `Trouver de tête le nombre x tel que ${M_(eq)}.`, v: x, ans: String(x),
+        corr: t === 0 ? `Quel nombre ajouté à ${c} donne ${x + c} ? ${x + c} − ${c} = ${x}.` : t === 1 ? `${c} fois quel nombre donne ${c * x} ? ${c * x} ÷ ${c} = ${x}.` : `Quel nombre diminué de ${c} donne ${x - c} ? ${x - c} + ${c} = ${x}.`,
+        errs: errsF(x, [{ v: t === 0 ? x + 2 * c : t === 1 ? c * c * x : x - 2 * c, m: 'Fais l’opération inverse.' }]), hints: H('Tu peux tester ta réponse en remplaçant x.', 'Utilise l’opération inverse.', 'Exemple : x + 4 = 11 → x = 7.') };
+    } }
+  ]);
+
+  add('litt', [
+    { id: 'l4-red2', cls: '4e', lv: [2, 3], auto: true, f(L) {
+      let a1, b1, a2, b2, c0; do { a1 = nz(-6, 6); b1 = nz(-9, 9); a2 = nz(-6, 6); b2 = nz(-9, 9); c0 = L === 3 ? nz(-9, 9) : 0; } while (a1 + a2 === 0 || b1 + b2 === 0);
+      const t = (k, p) => (k < 0 ? `− ${Math.abs(k) === 1 && p ? '' : Math.abs(k)}` : `+ ${k === 1 && p ? '' : k}`) + p;
+      const ex = `${a1 === 1 ? '' : a1 === -1 ? '−' : n(a1)}x² ${t(b1, 'x')} ${t(a2, 'x²')} ${t(b2, 'x')}${c0 ? ' ' + t(c0, '') : ''}`;
+      return { html: `Réduire : ${M_(ex)}`, f: x => (a1 + a2) * x * x + (b1 + b2) * x + c0, form: 'red', ans: poly([a1 + a2, b1 + b2, c0], 'x', true),
+        corr: `On regroupe les termes en x² : ${n(a1)} ${a2 < 0 ? '−' : '+'} ${Math.abs(a2)} = ${n(a1 + a2)}, et les termes en x : ${n(b1)} ${b2 < 0 ? '−' : '+'} ${Math.abs(b2)} = ${n(b1 + b2)}. Résultat : ${poly([a1 + a2, b1 + b2, c0])}.`,
+        errs: [{ f: x => (a1 + a2 + b1 + b2) * x * x + c0, m: 'On ne peut pas additionner des x² et des x : ce ne sont pas les mêmes termes.' }],
+        hints: H('Regroupe les termes de même nature : les x² ensemble, les x ensemble.', 'Additionne leurs coefficients.', 'Exemple : 3x² + 2x − x² + 5x = 2x² + 7x.') };
+    } }
+  ]);
+
+  add('aire', [
+    { id: 'a5-cyl', cls: '5e', lv: [2, 3], auto: false, calc: true, f(L) {
+      const r = R(2, 10), h = R(3, 25), v = Math.PI * r * r * h, d = L === 3;
+      return { html: `Un cylindre de révolution a ${d ? `un diamètre de ${2 * r}` : `un rayon de ${r}`} cm et une hauteur de ${h} cm. Calculer son volume, arrondi au cm³.`, v, round: 0, suffix: 'cm³', ans: a(roundTo(v, 0)),
+        corr: `V = aire de la base × hauteur = π × ${r}² × ${h} ≈ ${n(roundTo(v, 0))} cm³.${d ? ` (Le rayon est la moitié du diamètre : ${r} cm.)` : ''}`,
+        errs: errsF(v, [{ v: Math.PI * 4 * r * r * h, m: 'On utilise le rayon, pas le diamètre.' }, { v: 2 * Math.PI * r * h, m: '2 × π × r est le périmètre du cercle ; l’aire de la base est π × r².' }, { v: Math.PI * r * r * h / 3, m: 'On divise par 3 pour un cône, pas pour un cylindre.' }]),
+        hints: H('Volume d’un cylindre = aire de la base × hauteur.', 'Aire de la base : π × r².', '') };
+    } },
+    { id: 'a6-cube', cls: '6e', lv: [1, 2], auto: true, f(L) {
+      const c = R(2, 12), V = c ** 3;
+      if (L === 1) return { html: `Un cube a une arête de ${c} cm. Calculer son volume.`, v: V, suffix: 'cm³', ans: String(V),
+        corr: `V = arête × arête × arête = ${c} × ${c} × ${c} = ${V} cm³.`, errs: errsF(V, [{ v: 3 * c, m: 'On multiplie l’arête trois fois par elle-même.' }, { v: c * c, m: 'c × c donne l’aire d’une face. Pour le volume : c × c × c.' }, { v: 12 * c, m: 'Ça, c’est la longueur de toutes les arêtes.' }]),
+        hints: H('Volume d’un cube = arête × arête × arête.', `${c} × ${c} × ${c}.`, 'Exemple : arête 3 cm → 27 cm³.') };
+      return { html: `Un cube a un volume de ${V} cm³. Quelle est la longueur de son arête ?`, v: c, suffix: 'cm', ans: String(c),
+        corr: `On cherche le nombre qui, multiplié trois fois par lui-même, donne ${V} : ${c} × ${c} × ${c} = ${V}. L’arête mesure ${c} cm.`, errs: errsF(c, [{ v: V / 3, m: 'On ne divise pas par 3 : on cherche c tel que c × c × c = ' + V + '.' }]),
+        hints: H('Essaie des nombres entiers.', `Quel nombre c vérifie c × c × c = ${V} ?`, '') };
+    } }
+  ]);
+
+  add('conv', [
+    { id: 'c5-vol', cls: '5e', lv: [2, 3], auto: true, f(L) {
+      const cas = L === 2 ? pick([['L', 'cm³', 1000], ['cm³', 'L', 0.001], ['dm³', 'L', 1], ['mL', 'cm³', 1]]) : pick([['m³', 'L', 1000], ['L', 'm³', 0.001], ['m³', 'dm³', 1000], ['cL', 'cm³', 10]]);
+      const [u1, u2, k] = cas, x = R(2, 95) / pick([1, 10]), v = roundTo(x * k, 6);
+      return { html: `Convertir : ${n(x)} ${u1} = … ${u2}`, v, suffix: u2, ans: a(v),
+        corr: `1 ${u1} = ${n(k)} ${u2} (rappel : 1 L = 1 dm³ = 1 000 cm³, et 1 m³ = 1 000 L). ${n(x)} × ${n(k)} = ${n(v)} ${u2}.`,
+        errs: errsF(v, [{ v: roundTo(x / k, 6), m: 'Vérifie le sens de la conversion.' }, { v: roundTo(x * (k === 1000 ? 100 : k === 0.001 ? 0.01 : k * 10), 6), m: 'Pour les volumes, il y a trois colonnes par unité : 1 dm³ = 1 000 cm³.' }]),
+        hints: H('1 L = 1 dm³ = 1 000 cm³ ; 1 m³ = 1 000 L.', `1 ${u1} = ${n(k)} ${u2}.`, 'Exemple : 2,5 L = 2 500 cm³.') };
+    } }
+  ]);
+
+  add('algo', [
+    { id: 'a3-expr', cls: '3e', lv: [2, 3], auto: true, f(L) {
+      const p1 = R(2, 9), k = R(2, 6), p2 = R(1, 9), x = R(2, 9);
+      const sc = script(SB('ev', 'quand le drapeau est cliqué') + SB('se', 'demander « Choisis un nombre » et attendre') + SB('va', 'mettre x à réponse') + SB('va', `mettre y à x + ${p1}`) + SB('va', `mettre y à y × ${k}`) + (L === 3 ? SB('va', `mettre y à y − ${p2}`) : '') + SB('lo', 'dire y'));
+      const good = L === 2 ? `${k}(x + ${p1})` : `${k}(x + ${p1}) − ${p2}`, wrong = L === 2 ? [`${k}x + ${p1}`, `x + ${p1 * k}`, `${k + p1}x`] : [`${k}x + ${p1} − ${p2}`, p1 === p2 ? `${k}x` : `${k}(x ${p1 - p2 < 0 ? '−' : '+'} ${Math.abs(p1 - p2)})`, `${k}(x + ${p1}) + ${p2}`];
+      return qcm(`Voici un script :${sc}Quelle expression donne le nombre affiché quand on choisit x ?`, good, wrong,
+        `y vaut d’abord x + ${p1}, puis on multiplie tout par ${k} : ${k}(x + ${p1})${L === 3 ? `, puis on enlève ${p2}` : ''}. Résultat : ${good}. (Vérification avec x = ${x} : ${L === 2 ? k * (x + p1) : k * (x + p1) - p2}.)`,
+        H('Suis le script avec la lettre x à la place d’un nombre.', 'La multiplication porte sur toute la valeur de y : pense aux parenthèses.', ''));
+    } },
+    { id: 'a5-imbr', cls: '5e', lv: [2, 3], auto: true, f(L) {
+      const m = R(2, 5), k = R(2, 5), extra = L === 3 ? R(1, 3) : 0, v = m * k + extra * m;
+      const inner = SBloop(`répéter ${k} fois`, SB('lo', 'dire « Bip » pendant 1 seconde')) + (L === 3 ? SBloop(`répéter ${extra} fois`, SB('lo', 'dire « Bip » pendant 1 seconde')) : '');
+      const sc = script(SB('ev', 'quand le drapeau est cliqué') + SBloop(`répéter ${m} fois`, inner));
+      return { html: `Voici un script :${sc}Combien de fois le lutin dit-il « Bip » ?`, v, ans: String(v),
+        corr: L === 2 ? `La boucle intérieure dit « Bip » ${k} fois, et elle est répétée ${m} fois : ${m} × ${k} = ${v}.` : `À chaque tour de la grande boucle : ${k} + ${extra} = ${k + extra} « Bip ». ${m} tours : ${m} × ${k + extra} = ${v}.`,
+        errs: errsF(v, [{ v: m + k + extra, m: 'Les boucles sont imbriquées : on multiplie.' }, { v: L === 3 ? m * k + extra : k, m: L === 3 ? 'La deuxième petite boucle est aussi dans la grande boucle.' : 'La boucle intérieure est répétée ' + m + ' fois.' }]),
+        hints: H('Combien de « Bip » pendant un tour de la grande boucle ?', 'Multiplie par le nombre de tours de la grande boucle.', '') };
+    } }
+  ]);
+
+  add('frac', [
+    { id: 'f5-un', cls: '5e', lv: [1], auto: true, f() {
+      let nu, de; do { nu = R(1, 20); de = R(2, 15); } while (nu === de);
+      const good = nu > de ? 'Plus grande que 1' : 'Plus petite que 1';
+      return { type: 'qcm', html: `La fraction ${M_(F(nu, de))} est-elle plus grande ou plus petite que 1 ?`, choices: ['Plus grande que 1', 'Plus petite que 1'], correct: nu > de ? 0 : 1, ans: nu > de ? '0' : '1',
+        corr: `${nu} ${nu > de ? '&gt;' : '&lt;'} ${de} : le numérateur est ${nu > de ? 'plus grand' : 'plus petit'} que le dénominateur, donc la fraction est ${good.toLowerCase()}.`,
+        hints: H('Compare le numérateur et le dénominateur.', 'Si le numérateur est plus grand, la fraction dépasse 1.', 'Exemple : 7/5 &gt; 1 et 3/8 &lt; 1.') };
+    } }
+  ]);
+
+  add('stat', [
+    { id: 's5-total', cls: '5e', lv: [2, 3], auto: true, f(L) {
+      const pc = L === 2 ? pick([10, 20, 25, 50]) : pick([15, 30, 35, 40, 60, 75]), tot = pick([20, 40, 60, 80, 120, 200].filter(t => t * pc % 100 === 0)), part = tot * pc / 100;
+      return { html: `Dans un club, ${pc} % des adhérents font de la compétition, soit ${part} personnes. Combien le club a-t-il d’adhérents ?`, v: tot, suffix: 'adhérents', ans: String(tot),
+        corr: `${pc} % correspondent à ${part} personnes, donc 1 % correspond à ${part} ÷ ${pc} = ${n(part / pc)}, et 100 % à ${n(part / pc)} × 100 = ${tot} adhérents.`,
+        errs: errsF(tot, [{ v: part * pc / 100, m: 'On cherche le total : ' + part + ' en représente seulement ' + pc + ' %.' }, { v: part + 100 - pc, m: 'C’est une situation de proportionnalité.' }]),
+        hints: H(`${part} personnes représentent ${pc} %.`, 'Cherche combien représente 1 %, puis 100 %.', 'Exemple : 25 % = 8 personnes → total = 32.') };
+    } },
+    { id: 's4-glob', cls: '4e', lv: [3, 4], auto: true, f(L) {
+      const n1 = R(10, 30), n2 = R(10, 30), m1 = R(8, 15), m2 = R(8, 15), v = (n1 * m1 + n2 * m2) / (n1 + n2);
+      return { html: `Dans la classe A, les ${n1} élèves ont une moyenne de ${m1}. Dans la classe B, les ${n2} élèves ont une moyenne de ${m2}. Quelle est la moyenne de l’ensemble des élèves ? Arrondir au centième.`, v, round: 2, ans: a(roundTo(v, 2)),
+        corr: `Total des notes : ${n1} × ${m1} + ${n2} × ${m2} = ${n1 * m1 + n2 * m2}. Nombre d’élèves : ${n1 + n2}. Moyenne : ${n1 * m1 + n2 * m2} ÷ ${n1 + n2} ≈ ${n(roundTo(v, 2))}.`,
+        errs: errsF(v, [{ v: (m1 + m2) / 2, m: 'Les classes n’ont pas le même nombre d’élèves : on fait une moyenne pondérée.' }]),
+        hints: L === 4 ? [] : H('Les deux classes n’ont pas le même effectif.', 'Calcule le total des notes de chaque classe, puis divise par le nombre total d’élèves.', '') };
+    } }
+  ]);
 })(typeof window !== 'undefined' ? window : globalThis);
