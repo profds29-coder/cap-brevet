@@ -72,7 +72,7 @@
   }
 
   /* ---------- État de l'écran ---------- */
-  const S = { notion: 'frac', flash: false, series: null, red: null, showModel: false, del: false, imp: '', impMsg: '', expMsg: '', copy: null, pickL: null };
+  const S = { notion: 'frac', lecon: null, series: null, red: null, showModel: false, del: false, imp: '', impMsg: '', expMsg: '', copy: null, pickL: null };
 
   function newSeries(mode, notion, L) {
     const p = P(); let list = [];
@@ -178,17 +178,42 @@
       <p class="small muted" style="margin-top:6px">Pour passer au niveau suivant : ${RULES[L - 1]}. Seules les questions jamais vues comptent.</p></div>
       ${L > 1 ? `<div class="row small"><span class="muted">Niveau de la série :</span>${[1, 2, 3, 4].filter(k => k <= L).map(k => `<button class="chip ${k === pickL ? 'on' : ''}" data-act="pickL" data-l="${k}" aria-pressed="${k === pickL}">${LVN[k]}</button>`).join('')}</div>` : ''}
       <div class="row">
-        <button class="btn" data-act="flash" aria-expanded="${S.flash}">Fiche de cours flash</button>
+        <a class="btn" href="#lecon" data-act="lecon" data-id="${no.id}">Lire la leçon</a>
         <a class="btn primary" href="#serie" data-act="series" data-l="${pickL}">S'entraîner · 5 questions</a>
         ${no.red ? `<a class="btn" href="#redaction" data-act="redNew">Problème rédigé par blocs</a>` : ''}
       </div>
-      ${S.flash ? `<div class="flash">${no.flash}</div>` : ''}
       <p class="small muted">${MAXH[pickL] ? `Au niveau ${LVN[pickL]} : ${MAXH[pickL]} indice${MAXH[pickL] > 1 ? 's' : ''} par question.` : 'Au niveau Expert(e) : pas d’indice, chronomètre lancé, comme à l’examen.'}${pickL >= 3 ? ' Calculatrice autorisée seulement quand la question l’indique.' : ''}</p>
     </section>`;
     const doms = Object.keys(BANK.DOMS);
     return `<div class="wrap"><div><p class="eyebrow">S'entraîner · ${clsLabel(p)}</p><h1>Choisis une notion</h1>${classPicker(p, true)}</div>
     <div class="train"><div class="col">${doms.filter(d => nos.some(x => x.dom === d)).map(d => `<section class="card"><h3>${BANK.DOMS[d]}</h3><ul class="list">${nos.filter(x => x.dom === d).map(it => `<li><button class="rowbtn" data-act="notion" data-id="${it.id}" aria-pressed="${it.id === no.id}"><span class="t"><b>${it.name}</b>${isWeak(it.id) ? '<span class="small" style="color:var(--ko)">À renforcer</span>' : ''}</span>${lvChip(levelOf(it.id), p.notions[it.id] && p.notions[it.id].val)}</button></li>`).join('')}</ul></section>`).join('')}</div>
     ${detail}</div></div>`;
+  }
+
+  /* ---------- Écrans : leçons ---------- */
+  const clsQ = q => { const g = BANK.byId[q.notion].gens.find(x => x.id === q.gen); return (g && BANK.clsOf(g, q.ref.L)) || ''; };
+  function scrLecons() {
+    const p = P(), nos = NOS(), lues = p.lecons || {};
+    return `<div class="wrap"><div><p class="eyebrow">Leçons · ${clsLabel(p)}</p><h1>Choisis une leçon</h1>${classPicker(p, true)}</div>
+    ${Object.keys(BANK.DOMS).filter(d => nos.some(x => x.dom === d)).map(d => `<section class="card"><h3>${BANK.DOMS[d]}</h3><ul class="list">${nos.filter(x => x.dom === d).map(it => `<li><a class="rowbtn" href="#lecon" data-act="lecon" data-id="${it.id}"><span class="t"><b>${it.name}</b></span><span class="lec-etat ${lues[it.id] ? 'lue' : ''}">${lues[it.id] ? '✓ Lue' : 'À lire'}</span></a></li>`).join('')}</ul></section>`).join('')}</div>`;
+  }
+  function partieLecon(x) {
+    return `<section class="card"><p class="eyebrow">Programme de ${x.cls}</p><h2>${x.t}</h2>
+      <div class="lec ret"><h3>À retenir</h3><ul>${x.ret.map(r => `<li>${r}</li>`).join('')}</ul>${x.fig}</div>
+      <div class="lec"><h3>Exemple pas à pas</h3><p><b>${x.q}</b></p><ol>${x.et.map(e => `<li>${e}</li>`).join('')}</ol></div>
+      <div class="lec pie"><h3>Le piège à éviter</h3><p>${x.piege}</p></div>
+      ${x.video ? `<a class="rowbtn" href="${x.video.url}" target="_blank" rel="noopener noreferrer"><span class="lec-play" aria-hidden="true">▶</span><span class="t"><b>Voir une vidéo</b><span class="small muted">${esc(x.video.titre)}. Par Yvan Monka, s’ouvre sur YouTube (Internet nécessaire).</span></span></a>` : ''}</section>`;
+  }
+  function scrLecon() {
+    const p = P(), c = S.lecon; if (!c) { location.hash = 'lecons'; return ''; }
+    const no = BANK.byId[c.id], le = BANK.leconFor(c.id, c.cls || p.classe, !c.cls && !!p.cumul);
+    const ex = c.retour === 'serie' && S.series && S.series.i < S.series.list.length;
+    const haut = ex ? ['serie', 'Revenir à ma question'] : c.retour === 'entrainer' ? ['entrainer', 'Revenir à S’entraîner'] : ['lecons', 'Toutes les leçons'];
+    return `<div class="wrap narrow"><a class="btn ghost" style="align-self:flex-start" href="#${haut[0]}">← ${haut[1]}</a>
+      <div><p class="eyebrow">Leçon · ${BANK.DOMS[no.dom]}</p><h1>${no.name}</h1><p class="muted" style="margin-top:6px">À quoi ça sert ? ${le.but}</p></div>
+      ${le.parts.map(partieLecon).join('')}
+      ${le.rappels.length ? `<details class="rappels"><summary>Besoin d’un rappel des classes d’avant ?</summary>${le.rappels.map(partieLecon).join('')}</details>` : ''}
+      ${ex ? '<a class="btn primary block" href="#serie">Revenir à ma question</a>' : '<a class="btn primary block" href="#serie" data-act="series">Je m’entraîne sur cette leçon</a>'}</div>`;
   }
 
   /* ---------- Écran : série d'exercices ---------- */
@@ -218,6 +243,7 @@
         ${answerBox(q, se.ans, se.unit, done || !!se.fb, 'ex')}
         ${se.empty ? '<p class="notice small" role="alert">Écris d’abord ta réponse, avec le clavier mathématique ou celui de ton appareil.</p>' : ''}
         ${se.fb ? (se.ex ? fbBox({ ...se.fb, m: se.ex.m }, motsBox(se.ex.mots)) + rappelBox(se.ex.cle) + (done ? `<div class="corr"><b>Correction.</b> ${q.corr}</div>` : '') : fbBox(se.fb, `<div class="corr"><b>Correction.</b> ${q.corr}</div>`)) : se.retried && se.ex ? rappelPli(se.ex.cle) : ''}
+        ${se.fb && se.fb.s !== 'ok' ? `<a class="btn block" href="#lecon" data-act="lecon" data-id="${q.notion}" data-c="${clsQ(q)}">Revoir la leçon</a>` : ''}
         <div class="row">
           ${!done && !se.fb && maxH ? `<button class="btn" data-act="hint" ${se.hints >= Math.min(maxH, q.hints.length) ? 'disabled' : ''}>Indice (${Math.min(maxH, q.hints.length) - se.hints} restant${Math.min(maxH, q.hints.length) - se.hints > 1 ? 's' : ''})</button>` : ''}<span class="spacer"></span>
           ${!done && se.fb ? `<button class="btn" data-act="show">Voir la correction</button><button class="btn primary" data-act="retry">Réessayer</button>` : ''}
@@ -593,6 +619,7 @@
       <li>Tu utilises seulement un <b>pseudo</b>. On ne te demande jamais ton nom, ton e-mail, ton âge, ton collège, ta photo ou ta position.</li>
       <li>Tes réponses, tes copies d'examen et tes progrès sont enregistrés <b>uniquement sur cet appareil</b>, dans ce navigateur.</li>
       <li>Rien n'est envoyé à personne : pas de publicité, pas de mesure d'audience, pas de traceur.</li>
+      <li>Les vidéos des leçons sont des liens vers YouTube. Rien n'est chargé tant que tu ne touches pas le lien ; ensuite, ce sont les règles de YouTube qui s'appliquent.</li>
       <li>La correction est faite par l'application elle-même, avec des règles mathématiques. Aucune intelligence artificielle ne lit tes réponses.</li>
       <li>Tu peux copier ta sauvegarde pour changer d'appareil, et supprimer ton profil à tout moment dans les réglages.</li>
       <li>Attention : si tu effaces les données de ton navigateur, tes progrès sont effacés aussi. Garde ton code de sauvegarde.</li>
@@ -603,8 +630,8 @@
   /* =====================================================================
      Routeur et évènements
      ===================================================================== */
-  const ROUTES = { accueil: scrHome, entrainer: scrTrain, serie: scrSeries, redaction: scrRed, brevet: scrBrevet, examen: scrExam, 'examen-pb': scrExamPb, copie: scrCopy, progres: scrProg, reglages: scrSettings, confidentialite: scrPrivacy };
-  const TAB = { accueil: 'accueil', entrainer: 'entrainer', serie: 'entrainer', redaction: 'entrainer', brevet: 'brevet', examen: 'brevet', 'examen-pb': 'brevet', copie: 'brevet', progres: 'progres', reglages: '', confidentialite: '' };
+  const ROUTES = { accueil: scrHome, lecons: scrLecons, lecon: scrLecon, entrainer: scrTrain, serie: scrSeries, redaction: scrRed, brevet: scrBrevet, examen: scrExam, 'examen-pb': scrExamPb, copie: scrCopy, progres: scrProg, reglages: scrSettings, confidentialite: scrPrivacy };
+  const TAB = { accueil: 'accueil', lecons: 'lecons', lecon: 'lecons', entrainer: 'entrainer', serie: 'entrainer', redaction: 'entrainer', brevet: 'brevet', examen: 'brevet', 'examen-pb': 'brevet', copie: 'brevet', progres: 'progres', reglages: '', confidentialite: '' };
   const view = document.getElementById('view');
   const coarse = matchMedia('(pointer:coarse)').matches;
   function route() { const h = location.hash.slice(1); return ROUTES[h] ? h : 'accueil'; }
@@ -678,8 +705,8 @@
       case 'daily': newSeries('daily'); if (route() === 'serie') render(); break;
       case 'series': newSeries('notion', S.notion, +b.dataset.l || levelOf(S.notion) || 1); if (route() === 'serie') render(); break;
       case 'pickL': S.pickL = +b.dataset.l; render(true); break;
-      case 'notion': S.notion = b.dataset.id; S.flash = false; S.pickL = null; if (b.dataset.go) { location.hash = b.dataset.go; break; } if (route() === 'entrainer') { render(true); if (innerWidth < 1100) document.getElementById('detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } break;
-      case 'flash': S.flash = !S.flash; render(true); break;
+      case 'notion': S.notion = b.dataset.id; S.pickL = null; if (b.dataset.go) { location.hash = b.dataset.go; break; } if (route() === 'entrainer') { render(true); if (innerWidth < 1100) document.getElementById('detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } break;
+      case 'lecon': S.lecon = { id: b.dataset.id, cls: b.dataset.c || null, retour: route() }; S.notion = b.dataset.id; S.pickL = null; (p.lecons ||= {})[b.dataset.id] = Date.now(); save(); break;
       case 'choose': { const k = b.dataset.bind, v = b.dataset.i; if (k === 'ex') S.series.ans = v; else { const c = p.cur; c.ans[c.i] = v; save(); } render(true); break; }
       case 'check': { const se = S.series, q = se.list[se.i]; const g = M.grade(q, se.ans, se.unit); if (g.s === 'vide') { se.empty = true; render(true); se.empty = false; break; }
         se.fb = g; se.ex = X.explique(q, se.ans, se.unit, g); if (!se.first) se.first = g.s; if (se.ex && se.ex.carte && !/saisie/.test(se.ex.cle) && !se.miss.includes(se.ex.cle)) se.miss.push(se.ex.cle); const up = record(q, g, se.hints, !se.retried); if (up) se.ups.push({ t: up, n: q.notion }); render(true); if (se.ex) view.querySelector('.fb')?.scrollIntoView({ block: 'center' }); break; }
