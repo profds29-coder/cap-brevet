@@ -25,8 +25,8 @@ Pour changer d'appareil ou par sécurité, utiliser **Réglages → Code de sauv
 - **Ordinateur (Chrome ou Edge)** : icône d'installation à droite de la barre d'adresse.
 
 ## Pour la personne qui modifie le code
-- Le code est dans `src/` : `moteur.js` (correction), `notions.js` (questions), `banque-plus.js` (questions ajoutées chaque semaine), `niveaux.js` (questions de 6e et classe de chaque modèle de question), `problemes.js` (épreuve de problèmes), `problemes-plus.js` (exercices ajoutés chaque semaine), `app.js` (écrans), `style.css` et `extra.css`.
+- Le code est dans `src/` : `moteur.js` (correction), `notions.js` (questions), `banque-plus.js` (questions ajoutées chaque semaine), `niveaux.js` (questions de 6e et classe de chaque modèle de question), `lecons.js` (leçons par notion et par classe), `problemes.js` (épreuve de problèmes), `problemes-plus.js` (exercices ajoutés chaque semaine), `app.js` (écrans), `style.css` et `extra.css`.
 - `sh build.sh` reconstruit le dossier `docs/`, qui est le site publié par GitHub Pages (avec le fichier `sw.js` qui garde l'appli hors connexion ; sa version change toute seule à chaque construction).
-- Tests : `node tests/test-moteur.js`, `node tests/test-banque.js`, `node tests/test-problemes.js`, `node tests/test-niveaux.js`.
+- Tests : `node tests/test-moteur.js`, `node tests/test-banque.js`, `node tests/test-problemes.js`, `node tests/test-niveaux.js`, `node tests/test-lecons.js`.
 - Chaque nouveau modèle de question doit avoir une classe : un champ `cls: '4e'` (ou `cls: { 1: '4e', 3: '3e' }` selon le niveau), ou une ligne dans le tableau `CLASSES` de `src/niveaux.js`. `test-niveaux.js` le vérifie.
 - Polices libres (SIL Open Font License) copiées dans `pwa/fonts/` : Atkinson Hyperlegible et Bricolage Grotesque.
