@@ -552,7 +552,7 @@
         const it = pick(['Un sweat', 'Une console', 'Un vélo', 'Une paire de baskets', 'Un abonnement']);
         return { html: `${it} coûte <b>${P} €</b>. Son prix ${up ? 'augmente' : 'baisse'} de <b>${t} %</b>.<br>Quel est son nouveau prix ?`, v, unit: '€', units: ['€', '%'], ans: a(v),
           corr: `${t} % de ${P} = ${n(P * t / 100)} €. Nouveau prix : ${P} ${up ? '+' : '−'} ${n(P * t / 100)} = ${n(v)} €. Plus rapide : ${P} × ${n(1 + (up ? t : -t) / 100)} = ${n(v)} €.`,
-          errs: errsF(v, [{ v: P * t / 100, m: `${n(P * t / 100)} € est le montant ${up ? 'de la hausse' : 'de la réduction'}. Il faut encore ${up ? 'l’ajouter au' : 'le retirer du'} prix de départ.` }, { v: up ? P + t : P - t, m: `On ne ${up ? 'ajoute' : 'retire'} pas ${t} €, mais ${t} % du prix.` }, { v: P * (1 + (up ? -t : t) / 100), m: `Le prix ${up ? 'augmente' : 'baisse'} : relis l’énoncé.` }]),
+          errs: errsF(v, [{ v: P * t / 100, m: `${n(P * t / 100)} € est le montant ${up ? 'de la hausse' : 'de la réduction'}. Il faut encore ${up ? 'l’ajouter au' : 'le retirer du'} prix de départ.` }, { v: up ? P + t : P - t, m: `On ${up ? 'n’ajoute' : 'ne retire'} pas ${t} €, mais ${t} % du prix.` }, { v: P * (1 + (up ? -t : t) / 100), m: `Le prix ${up ? 'augmente' : 'baisse'} : relis l’énoncé.` }]),
           hints: H(`Calcule d’abord ${t} % de ${P} €.`, `${up ? 'Augmenter' : 'Baisser'} de ${t} %, c’est multiplier par ${n(1 + (up ? t : -t) / 100)}.`, 'Exemple : 80 € avec une baisse de 25 % → 80 × 0,75 = 60 €.') };
       } },
       { id: 'pr-coef', lv: [3], auto: true, f() {

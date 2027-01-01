@@ -87,7 +87,7 @@
       let prev = null;
       for (let i = 0; i < 5; i++) { const q = BANK.draw(notion, L, NS(notion).seen, prev); prev = q.gen; list.push(q); }
     }
-    S.series = { mode, notion, L, list, i: 0, ans: '', unit: '', hints: 0, fb: null, show: false, res: [], start: Date.now(), qStart: Date.now(), xp0: p.xp, ups: [] };
+    S.series = { mode, notion, L, list, i: 0, ans: '', unit: '', hints: 0, fb: null, ex: null, miss: [], show: false, res: [], start: Date.now(), qStart: Date.now(), xp0: p.xp, ups: [] };
   }
 
   /* ---------- Composants ---------- */
@@ -100,6 +100,12 @@
   const LAB = { del: 'Effacer', frac: 'Fraction', pow: 'Puissance', left: 'Curseur à gauche', right: 'Curseur à droite', ou: 'ou' };
   const kbd = () => `<div class="kbd" role="group" aria-label="Clavier mathématique">${KEYS.map(([k, c, a]) => `<button type="button" class="${c || ''}" data-act="key" data-k="${a || k}" aria-label="${LAB[a] || k}">${a === 'frac' ? 'a/b' : a === 'pow' ? 'xⁿ' : k === '²' ? 'x²' : k}</button>`).join('')}</div>`;
   const fbBox = (g, extra = '') => { const mk = { ok: '✓', part: '≈', ko: '✗' }[g.s] || '•'; return `<div class="fb ${g.s}" role="status"><span class="mk" aria-hidden="true">${mk}</span><div class="body"><b>${g.t}</b>${g.m ? `<p>${g.m}</p>` : ''}${extra}</div></div>`; };
+  /* Comprendre son erreur : message simple, mots difficiles expliqués, puis rappel de cours */
+  const X = window.EXPL;
+  const motsBox = ms => ms && ms.length ? `<p class="mots">${ms.map(x => { const [a, ...b] = x.split(' : '); return `<span><b>${a}</b> : ${b.join(' : ')}</span>`; }).join('')}</p>` : '';
+  const carteBody = c => `<p>${c.r}</p><p class="ex"><b>Exemple.</b> ${c.x}</p><p class="pg"><b>Attention.</b> ${c.p}</p>`;
+  const rappelBox = k => { const c = X.CARTES[k]; return c ? `<section class="rappel" aria-label="Rappel de cours"><p class="eyebrow">Rappel de cours</p><h3>${c.t}</h3>${carteBody(c)}</section>` : ''; };
+  const rappelPli = k => { const c = X.CARTES[k]; return c ? `<details class="rappel"><summary>Relire le rappel : ${c.t}</summary>${carteBody(c)}</details>` : ''; };
   const clock = ms => { ms = Math.max(0, ms); const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60, pp = v => String(v).padStart(2, '0'); return h ? `${h}:${pp(m)}:${pp(x)}` : `${pp(m)}:${pp(x)}`; };
   const daysTo = () => Math.max(0, Math.ceil((BREVET - new Date()) / 864e5));
 
@@ -196,6 +202,7 @@
         <p>Tu gagnes <b class="num">${gain} points d'expérience</b>. Temps : ${clock(Date.now() - se.start)}.</p>
         ${se.ups.map(u => `<p class="notice"><b>${u.t === 'valid' ? 'Notion validée' : 'Niveau supérieur atteint'} !</b> ${BANK.byId[u.n].name} : ${u.t === 'valid' ? 'tu maîtrises la notion en conditions d’examen.' : 'tu passes au niveau ' + LVN[p.notions[u.n].L] + '.'}</p>`).join('')}
         ${st ? `<p class="muted">${no.name} : ${LVN[st.L]}, ${st.hist.filter(x => x.ok).length} bonnes réponses sur les ${st.hist.length} dernières.</p>` : ''}
+        ${se.miss.length ? `<h3>À retenir de tes erreurs</h3><div class="col" style="gap:8px">${se.miss.map(k => { const c = X.CARTES[k]; return `<details class="rappel"><summary>${c.t}</summary>${carteBody(c)}</details>`; }).join('')}</div>` : ''}
         <div class="row"><a class="btn primary" href="#serie" data-act="${se.mode === 'daily' ? 'daily' : 'series'}" data-l="${se.L || ''}">Encore une série</a><a class="btn" href="${se.mode === 'daily' ? '#accueil' : '#entrainer'}">Terminer</a></div></section></div>`;
     }
     const q = se.list[se.i]; const maxH = MAXH[q.lvl]; const done = !!se.fb && (se.fb.s !== 'ko' || se.show || se.retried);
@@ -208,9 +215,9 @@
         ${se.hints ? `<ol class="hints">${q.hints.slice(0, se.hints).map((h, k) => `<li><b>Indice ${k + 1}.</b> ${h}</li>`).join('')}</ol>` : ''}
         <details class="draft"><summary>Brouillon (jamais corrigé)</summary><textarea id="draft" aria-label="Brouillon" placeholder="Tes calculs au brouillon…"></textarea></details></section>
       <section class="card"><p class="eyebrow">Ta réponse</p>
-        ${answerBox(q, se.ans, se.unit, done, 'ex')}
+        ${answerBox(q, se.ans, se.unit, done || !!se.fb, 'ex')}
         ${se.empty ? '<p class="notice small" role="alert">Écris d’abord ta réponse, avec le clavier mathématique ou celui de ton appareil.</p>' : ''}
-        ${se.fb ? fbBox(se.fb, done ? `<div class="corr"><b>Correction.</b> ${q.corr}</div>` : '') : ''}
+        ${se.fb ? (se.ex ? fbBox({ ...se.fb, m: se.ex.m }, motsBox(se.ex.mots)) + rappelBox(se.ex.cle) + (done ? `<div class="corr"><b>Correction.</b> ${q.corr}</div>` : '') : fbBox(se.fb, `<div class="corr"><b>Correction.</b> ${q.corr}</div>`)) : se.retried && se.ex ? rappelPli(se.ex.cle) : ''}
         <div class="row">
           ${!done && !se.fb && maxH ? `<button class="btn" data-act="hint" ${se.hints >= Math.min(maxH, q.hints.length) ? 'disabled' : ''}>Indice (${Math.min(maxH, q.hints.length) - se.hints} restant${Math.min(maxH, q.hints.length) - se.hints > 1 ? 's' : ''})</button>` : ''}<span class="spacer"></span>
           ${!done && se.fb ? `<button class="btn" data-act="show">Voir la correction</button><button class="btn primary" data-act="retry">Réessayer</button>` : ''}
@@ -319,7 +326,7 @@
     return `<div class="wrap">
     <div class="row"><div><p class="eyebrow">Rédaction structurée · Théorème de Pythagore</p><h1>Problème rédigé par blocs</h1></div><span class="spacer"></span>${lvChip(3)}</div>
     ${g ? `<section class="card pop"><div class="total"><span class="big num">${fmt(g.tot)}</span><span>/ 5 points</span><span class="spacer"></span><span class="small muted">Barème fixe, identique pour tous.</span></div>
-      <div class="legend"><span><b style="color:var(--ok)">✓ Juste</b></span><span><b style="color:var(--part)">↪ Erreur reportée</b> : juste avec ta valeur précédente</span><span><b style="color:var(--part)">≈ Incomplet</b></span><span><b style="color:var(--ko)">✗ Faux</b></span></div></section>` : `<p class="notice">Complète chaque bloc comme sur ta copie. La correction suit ta démarche : une erreur de calcul n'empêche pas de gagner les points suivants.</p>`}
+      <div class="legend"><span><b style="color:var(--ok)">✓ Juste</b></span><span><b style="color:var(--part)">↪ Erreur reportée</b> : juste avec ta valeur précédente</span><span><b style="color:var(--part)">≈ Incomplet</b></span><span><b style="color:var(--ko)">✗ Faux</b></span></div>${g.s1 < 3 ? rappelBox('pythagore') : ''}${g.s2 < 2 ? rappelBox('perimetre') : ''}</section>` : `<p class="notice">Complète chaque bloc comme sur ta copie. La correction suit ta démarche : une erreur de calcul n'empêche pas de gagner les points suivants.</p>`}
     <div class="ex-grid"><section class="card"><p class="eyebrow">Énoncé</p>
       <div class="enonce" style="font-size:1.05rem">ABC est un triangle rectangle en B tel que AB = ${a} cm et BC = ${b} cm.<br>1. Calculer la longueur AC, arrondie au dixième si nécessaire.<br>2. Calculer le périmètre du triangle ABC, arrondi au dixième.</div>
       ${figure(a, b)}<p class="small muted">Calculatrice autorisée.</p>${calculator()}
@@ -428,14 +435,14 @@
     const doms = {}; qs.forEach((q, i) => { doms[q.dom] = doms[q.dom] || [0, 0]; doms[q.dom][0] += e.items[i].pts; doms[q.dom][1] += 0.4; });
     return band('Automatismes · copie corrigée', 0, true) + `<div class="wrap">
       <section class="card"><p class="eyebrow">Copie du ${new Date(e.date).toLocaleDateString('fr-FR')} ${e.timeout ? '· rendue automatiquement à la fin du temps' : ''}</p><div class="total"><span class="big num">${fmt(e.score)}</span><span>/ 6 points</span><span class="spacer"></span><span class="small muted">Durée : ${clock(e.dur)}${e.tiers ? ' (tiers-temps)' : ''}</span></div>
-        <p class="muted">Les notions où tu t'es trompée sont ajoutées à ta révision du jour.</p></section>
+        <p class="muted">Les notions où il y a eu des erreurs sont ajoutées à ta révision du jour.</p></section>
       <section class="card"><h3>Bilan par domaine</h3>${Object.entries(doms).map(([d, [o, m]]) => `<div class="comp"><span>${BANK.DOMS[d]}</span><div class="bar"><span style="width:${o / m * 100}%"></span></div><span class="num small">${fmt(o)}/${fmt(m)}</span></div>`).join('')}</section>
       <section class="card"><h3>Correction détaillée</h3><div class="corrlist">
         ${qs.map((q, i) => { const it = e.items[i]; const lab = { ok: '✓ Juste', part: '≈ Partiellement juste', ko: '✗ Faux', vide: '— Sans réponse' }[it.s]; const col = { ok: 'var(--ok)', part: 'var(--part)', ko: 'var(--ko)', vide: 'var(--muted)' }[it.s];
           const shown = q.type === 'qcm' ? (it.ans !== '' ? q.choices[+it.ans] : '') : esc(it.ans) + (it.unit ? ' ' + esc(it.unit) : q.suffix && it.ans ? ' ' + q.suffix : '');
-          const g = M.grade(q, it.ans, it.unit);
+          const g = M.grade(q, it.ans, it.unit), xp = X.explique(q, it.ans, it.unit, g);
           return `<details class="citem ${it.s}"><summary><span class="num">${i + 1}.</span> <b style="color:${col}">${lab}</b> <span class="small muted num">${fmt(it.pts)} / 0,4</span> <span class="small muted">· ${BANK.byId[q.notion].name}</span></summary>
-            <div class="enonce small-enonce">${q.html}</div><p><b>Ta réponse :</b> ${shown || '<span class="muted">aucune</span>'}</p>${it.s !== 'ok' && g.m ? `<p class="small">${g.m}</p>` : ''}<div class="corr"><b>Correction.</b> ${q.corr}</div></details>`; }).join('')}
+            <div class="enonce small-enonce">${q.html}</div><p><b>Ta réponse :</b> ${shown || '<span class="muted">aucune</span>'}</p>${xp ? `<p>${xp.m}</p>${motsBox(xp.mots)}${rappelBox(xp.cle)}` : ''}<div class="corr"><b>Correction.</b> ${q.corr}</div></details>`; }).join('')}
       </div></section>
       <div class="row"><a class="btn primary" href="#progres">Voir mes progrès</a><a class="btn" href="#brevet">Retour aux examens blancs</a></div></div>`;
   }
@@ -464,6 +471,13 @@
   const pbInp = (bind, v, label, ro, ph = '') => `<input id="${bind.replace(/\|/g, '-')}" class="mathin" data-bind="${bind}" value="${esc(v ?? '')}" aria-label="${label}" placeholder="${ph}" autocomplete="off" ${ro ? 'readonly' : ''}>`;
   const pbStatus = (r, pts) => r ? `<span class="st ${r.s === 'vide' ? 'ko' : r.s}">${STL2[r.s] || r.s}</span><span class="small num"><b>${fmt(r.p)}</b> / ${fmt(pts)} pt</span>` : `<span class="small muted num">${fmt(pts)} pt</span>`;
   function pbBlock(title, r, pts, inner) { return `<div class="blk ${r ? (r.s === 'vide' ? 'ko' : r.s) : ''}"><div class="bh"><span class="eyebrow">${title}</span>${pbStatus(r, pts)}</div>${inner}${r && r.m && r.s !== 'ok' ? `<p class="msg">${r.m}</p>` : ''}</div>`; }
+  /* Rappel d'une question de problème : sur ce qui manque (unité, calcul non écrit), sinon sur la notion */
+  function rappelPb(ex, i, it) {
+    const juste = x => !x || x.s === 'ok' || x.s === 'rep';
+    if (juste(it.prop) && juste(it.pose) && it.res && it.res.s === 'part' && /s’exprime en/.test(it.res.m)) return 'unites';
+    if (juste(it.prop) && juste(it.res) && !juste(it.pose)) return 'poser';
+    return X.clePb(ex, i);
+  }
   function pbBody(ex, i, A, g, ro) {
     A = A || {};
     if (ex.type === 'open') {
@@ -479,14 +493,14 @@
         ${ro ? '' : `<button class="btn" data-act="pbAddStep">+ Ajouter une étape</button>`}
         ${pbBlock('Réponse à la question', g ? { s: g.final.s, p: g.final.s === 'ok' ? ex.pts : 0, m: g.final.m } : null, ex.pts, `<div class="line"><span>Réponse :</span>${pbInp(`pbf|${i}`, A.final, 'Réponse finale', ro)}<span class="suffix">${ex.qty.find(x => x.key === ex.final).suffix || ''}</span></div>`)}</div>`;
     }
-    return ex.parts.map(pt => { const a = A[pt.id] || {}, r = g && g.parts.find(x => x.id === pt.id), it = r ? r.it : {};
+    return ex.parts.map((pt, k0) => { const a = A[pt.id] || {}, r = g && g.parts.find(x => x.id === pt.id), it = r ? r.it : {};
       return `<div class="stepbox"><h3>${pt.q} ${r ? `<span class="spacer"></span><span class="num">${fmt(r.score)} / ${fmt(r.max)}</span>` : ''}</h3><div class="blocks">
         ${pt.prop ? pbBlock('Propriété utilisée', it.prop, pt.pts.prop, `<div class="line">${pbSel(`pb|${i}|${pt.id}|prop`, pt.prop.choices, a.prop, 'Propriété', ro)}</div>`) : ''}
         ${pt.pose ? pbBlock('Calcul posé', it.pose, pt.pts.pose, `<div class="line"><span>${pt.pose.lead}</span>${pbInp(`pb|${i}|${pt.id}|pose`, a.pose, 'Calcul posé', ro)}</div>`) : ''}
         ${pbBlock(pt.res.type === 'qcm' ? 'Conclusion' : 'Résultat', it.res, pt.pts.res, pt.res.type === 'qcm'
           ? `<div class="choices">${pt.res.choices.map((ch, k) => `<button type="button" class="choice" role="radio" aria-checked="${String(a.res) === String(k)}" data-act="pbChoose" data-ex="${i}" data-part="${pt.id}" data-i="${k}" ${ro ? 'disabled' : ''}><span class="dot" aria-hidden="true"></span><span>${ch}</span></button>`).join('')}</div>`
           : `<div class="line"><span>${pt.res.lead}</span>${pbInp(`pb|${i}|${pt.id}|res`, a.res, 'Résultat', ro)}${pt.res.units ? `<select id="pb-${i}-${pt.id}-unit" data-bind="pb|${i}|${pt.id}|unit" aria-label="Unité" ${ro ? 'disabled' : ''}><option value="">unité</option>${pt.res.units.map(u => `<option ${a.unit === u ? 'selected' : ''}>${u}</option>`).join('')}</select>` : pt.res.suffix ? `<span class="suffix">${pt.res.suffix}</span>` : ''}</div>`)}
-        ${g ? `<div class="corr"><b>Correction.</b> ${pt.corr}</div>` : ''}</div></div>`; }).join('');
+        ${r && r.score < r.max ? rappelBox(rappelPb(ex, k0, r.it)) : ''}${g ? `<div class="corr"><b>Correction.</b> ${pt.corr}</div>` : ''}</div></div>`; }).join('');
   }
   function scrExamPb() {
     const p = P(), c = p.cur; if (!c || c.type !== 'pb') { location.hash = 'brevet'; return ''; }
@@ -512,7 +526,7 @@
       <section class="card"><h3>Bilan par exercice</h3>${exs.map((ex, k) => `<div class="comp"><span>Ex. ${k + 1}</span><div class="bar"><span style="width:${e.items[k].score / ex.pts * 100}%"></span></div><span class="num small">${fmt(e.items[k].score)}/${fmt(ex.pts)}</span></div>`).join('')}</section>
       ${exs.map((ex, k) => { const g = window.PB.gradeEx(ex, e.items[k].ans);
         return `<details class="citem card ${g.score >= ex.pts ? 'ok' : g.score > 0 ? 'part' : 'ko'}" ${k === 0 ? 'open' : ''}><summary><b>Exercice ${k + 1} · ${ex.title}</b> <span class="num small muted">${fmt(g.score)} / ${fmt(ex.pts)}</span></summary>
-          <div class="ex-grid"><div class="col"><div class="enonce small-enonce">${ex.intro}</div>${ex.type === 'open' ? `<div class="model"><p class="eyebrow">Démarche modèle</p><p>${ex.model}</p></div>` : ''}</div><div class="col">${pbBody(ex, k, e.items[k].ans, g, true)}</div></div></details>`; }).join('')}
+          <div class="ex-grid"><div class="col"><div class="enonce small-enonce">${ex.intro}</div>${ex.type === 'open' ? `<div class="model"><p class="eyebrow">Démarche modèle</p><p>${ex.model}</p></div>${g.score < ex.pts ? rappelBox(X.clePb(ex, 0)) + rappelBox(X.clePb(ex, 1)) : ''}` : ''}</div><div class="col">${pbBody(ex, k, e.items[k].ans, g, true)}</div></div></details>`; }).join('')}
       <div class="row"><a class="btn primary" href="#progres">Voir mes progrès</a><a class="btn" href="#brevet">Retour aux examens blancs</a></div></div>`;
   }
   function copyFull(e) {
@@ -668,11 +682,11 @@
       case 'flash': S.flash = !S.flash; render(true); break;
       case 'choose': { const k = b.dataset.bind, v = b.dataset.i; if (k === 'ex') S.series.ans = v; else { const c = p.cur; c.ans[c.i] = v; save(); } render(true); break; }
       case 'check': { const se = S.series, q = se.list[se.i]; const g = M.grade(q, se.ans, se.unit); if (g.s === 'vide') { se.empty = true; render(true); se.empty = false; break; }
-        se.fb = g; se.first = g.s; const up = record(q, g, se.hints); if (up) se.ups.push({ t: up, n: q.notion }); render(true); break; }
+        se.fb = g; se.ex = X.explique(q, se.ans, se.unit, g); if (!se.first) se.first = g.s; if (se.ex && se.ex.carte && !/saisie/.test(se.ex.cle) && !se.miss.includes(se.ex.cle)) se.miss.push(se.ex.cle); const up = record(q, g, se.hints, !se.retried); if (up) se.ups.push({ t: up, n: q.notion }); render(true); if (se.ex) view.querySelector('.fb')?.scrollIntoView({ block: 'center' }); break; }
       case 'retry': { const se = S.series; se.fb = null; se.retried = true; se.ans = ''; se.unit = ''; render(true); break; }
       case 'hint': S.series.hints++; render(true); break;
       case 'show': S.series.show = true; render(true); break;
-      case 'next': { const se = S.series; se.res.push(se.first === 'ok' ? 'ok' : 'ko'); Object.assign(se, { i: se.i + 1, ans: '', unit: '', hints: 0, fb: null, show: false, retried: false, first: null, qStart: Date.now() }); render(); break; }
+      case 'next': { const se = S.series; se.res.push(se.first === 'ok' ? 'ok' : 'ko'); Object.assign(se, { i: se.i + 1, ans: '', unit: '', hints: 0, fb: null, ex: null, show: false, retried: false, first: null, qStart: Date.now() }); render(); break; }
       case 'redNew': newRed(); if (route() === 'redaction') render(); break;
       case 'redGrade': S.red.g = gradeRed(S.red); render(true); break;
       case 'model': S.showModel = !S.showModel; render(true); break;
