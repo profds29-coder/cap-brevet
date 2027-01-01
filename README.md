@@ -13,6 +13,7 @@ Elle marche sur téléphone et sur ordinateur, s'installe comme une appli et fon
 - L'épreuve de problèmes : 1 h 40, sur 14 points, avec erreur reportée.
   73 modèles d’exercices (géométrie, pourcentages, statistiques, fonctions, probabilités, tâche ouverte).
 - Le brevet blanc complet sur 20, avec option tiers-temps.
+- Après chaque erreur : une explication en mots simples et un rappel de cours avec un exemple.
 - Les progrès par notion.
 
 ## Données personnelles
@@ -25,8 +26,9 @@ Pour changer d'appareil ou par sécurité, utiliser **Réglages → Code de sauv
 - **Ordinateur (Chrome ou Edge)** : icône d'installation à droite de la barre d'adresse.
 
 ## Pour la personne qui modifie le code
-- Le code est dans `src/` : `moteur.js` (correction), `notions.js` (questions), `banque-plus.js` (questions ajoutées chaque semaine), `niveaux.js` (questions de 6e et classe de chaque modèle de question), `lecons.js` (leçons par notion et par classe), `problemes.js` (épreuve de problèmes), `problemes-plus.js` (exercices ajoutés chaque semaine), `app.js` (écrans), `style.css` et `extra.css`.
+- Le code est dans `src/` : `moteur.js` (correction), `notions.js` (questions), `banque-plus.js` (questions ajoutées chaque semaine), `niveaux.js` (questions de 6e et classe de chaque modèle de question), `lecons.js` (leçons par notion et par classe), `problemes.js` (épreuve de problèmes), `problemes-plus.js` (exercices ajoutés chaque semaine), `explications.js` (explication des erreurs et rappels de cours), `app.js` (écrans), `style.css` et `extra.css`.
 - `sh build.sh` reconstruit le dossier `docs/`, qui est le site publié par GitHub Pages (avec le fichier `sw.js` qui garde l'appli hors connexion ; sa version change toute seule à chaque construction).
-- Tests : `node tests/test-moteur.js`, `node tests/test-banque.js`, `node tests/test-problemes.js`, `node tests/test-niveaux.js`, `node tests/test-lecons.js`.
+- Tests : `node tests/test-moteur.js`, `node tests/test-banque.js`, `node tests/test-problemes.js`, `node tests/test-niveaux.js`, `node tests/test-lecons.js`, `node tests/test-explications.js`.
+- Chaque nouveau modèle de question doit avoir un rappel de cours : une ligne dans `RAPPELS` (ou `RAPPELS_PB` pour un problème) de `src/explications.js`. `test-explications.js` le vérifie.
 - Chaque nouveau modèle de question doit avoir une classe : un champ `cls: '4e'` (ou `cls: { 1: '4e', 3: '3e' }` selon le niveau), ou une ligne dans le tableau `CLASSES` de `src/niveaux.js`. `test-niveaux.js` le vérifie.
 - Polices libres (SIL Open Font License) copiées dans `pwa/fonts/` : Atkinson Hyperlegible et Bricolage Grotesque.

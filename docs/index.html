@@ -295,6 +295,17 @@ details.calc output{display:block;min-height:1.6em}
 .sb-ctl{--b:#c97d00;display:flex;flex-direction:column;gap:3px;padding:6px 0 0 12px}
 .sb-in{display:flex;flex-direction:column;gap:3px;margin-left:4px;padding:3px 12px 3px 0}
 .sb-end{height:12px;background:var(--b);margin-left:-12px;border-radius:0 0 8px 8px}
+/* Comprendre son erreur : rappel de cours */
+.rappel{background:var(--sun-soft);border:1px solid var(--sun);border-left-width:5px;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;line-height:1.55}
+.rappel h3{margin:0}
+.rappel .ex{background:var(--surface);border-radius:8px;padding:8px 10px}
+details.rappel{display:block}
+details.rappel summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:center}
+details.rappel[open]>*:not(summary){margin-top:8px}
+.mots{display:flex;flex-direction:column;gap:2px;font-size:.9rem;border-top:1px dashed currentColor;padding-top:6px}
+.mots b,.fb .body .mots b{font-size:inherit}
+details.rappel summary::before{content:'▸';margin-right:8px}
+details.rappel[open] summary::before{content:'▾'}
 
 </style>
 <header class="topbar"><div class="in">
@@ -1138,7 +1149,7 @@ details.calc output{display:block;min-height:1.6em}
         const it = pick(['Un sweat', 'Une console', 'Un vélo', 'Une paire de baskets', 'Un abonnement']);
         return { html: `${it} coûte <b>${P} €</b>. Son prix ${up ? 'augmente' : 'baisse'} de <b>${t} %</b>.<br>Quel est son nouveau prix ?`, v, unit: '€', units: ['€', '%'], ans: a(v),
           corr: `${t} % de ${P} = ${n(P * t / 100)} €. Nouveau prix : ${P} ${up ? '+' : '−'} ${n(P * t / 100)} = ${n(v)} €. Plus rapide : ${P} × ${n(1 + (up ? t : -t) / 100)} = ${n(v)} €.`,
-          errs: errsF(v, [{ v: P * t / 100, m: `${n(P * t / 100)} € est le montant ${up ? 'de la hausse' : 'de la réduction'}. Il faut encore ${up ? 'l’ajouter au' : 'le retirer du'} prix de départ.` }, { v: up ? P + t : P - t, m: `On ne ${up ? 'ajoute' : 'retire'} pas ${t} €, mais ${t} % du prix.` }, { v: P * (1 + (up ? -t : t) / 100), m: `Le prix ${up ? 'augmente' : 'baisse'} : relis l’énoncé.` }]),
+          errs: errsF(v, [{ v: P * t / 100, m: `${n(P * t / 100)} € est le montant ${up ? 'de la hausse' : 'de la réduction'}. Il faut encore ${up ? 'l’ajouter au' : 'le retirer du'} prix de départ.` }, { v: up ? P + t : P - t, m: `On ${up ? 'n’ajoute' : 'ne retire'} pas ${t} €, mais ${t} % du prix.` }, { v: P * (1 + (up ? -t : t) / 100), m: `Le prix ${up ? 'augmente' : 'baisse'} : relis l’énoncé.` }]),
           hints: H(`Calcule d’abord ${t} % de ${P} €.`, `${up ? 'Augmenter' : 'Baisser'} de ${t} %, c’est multiplier par ${n(1 + (up ? t : -t) / 100)}.`, 'Exemple : 80 € avec une baisse de 25 % → 80 × 0,75 = 60 €.') };
       } },
       { id: 'pr-coef', lv: [3], auto: true, f() {
@@ -4540,6 +4551,8 @@ details.calc output{display:block;min-height:1.6em}
           const sv = rs.exp({ ...T, ...Sv });
           if (Number.isFinite(sv) && !close(sv, tv, 1e-9)) { const g2 = G.M.grade(qFrom(rs, sv, P), A.res || '', A.unit || ''); if (g2.s === 'ok') g = { s: 'rep', pts: P, t: 'Erreur reportée', m: 'Juste avec ta valeur de la question précédente.' }; else if (g2.s === 'part' && g.s === 'ko') g = { ...g2, m: g2.m }; }
         }
+        // Erreur courante reconnue (signe, virgule, fraction à l'envers…) : on le dit avec des mots simples
+        if (g.s === 'ko' && /^Relis la consigne/.test(g.m) && G.EXPL) g = { ...g, m: G.EXPL.devine({ ...qFrom(rs, tv, P), notion: /^Proba/.test(ex.title) ? 'proba' : '' }, A.res || '', A.unit || '') || 'Ce n’est pas le bon résultat. Lis le rappel, puis la correction.' };
         it.res = { s: g.s, p: g.pts, m: g.s === 'ok' ? '' : g.m || g.t };
         if (!rs.f) { T[pt.id] = tv; const nv = numOf(A.res); if (Number.isFinite(nv) && !(A.unit && rs.unit && A.unit !== rs.unit)) Sv[pt.id] = nv; }
       }
@@ -5536,6 +5549,422 @@ details.calc output{display:block;min-height:1.6em}
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* =====================================================================
+   Cap Brevet – explication des erreurs
+   Quand l'élève se trompe, l'appli lui dit avec des mots simples :
+   1. ce qui n'a pas marché (erreur reconnue d'après sa réponse) ;
+   2. le point de cours utile (règle courte, exemple, piège).
+   CARTES  : les rappels de cours.
+   RAPPELS : rappel associé à chaque modèle de question d'entraînement.
+   RAPPELS_PB : rappels associés à chaque question des problèmes.
+   Un nouveau modèle doit avoir son rappel (tests/test-explications.js).
+   Aucun rappel ne donne la réponse : les exemples utilisent d'autres nombres.
+   ===================================================================== */
+(function (G) {
+  'use strict';
+  const B = G.BANK, M = G.M, { F } = B;
+  const C = {};
+  /* clé, titre, règle, exemple, piège */
+  const K = (k, t, r, x, p) => { C[k] = { t, r, x, p }; };
+
+  /* ---------- Nombres décimaux ---------- */
+  K('rangs', 'La place de chaque chiffre', 'Après la virgule, le 1<sup>er</sup> chiffre compte les dixièmes, le 2<sup>e</sup> les centièmes, le 3<sup>e</sup> les millièmes. S’il n’y a rien à un rang, on écrit 0.', 'Dans 52,384 : 3 dixièmes, 8 centièmes, 4 millièmes. « 5 unités et 2 centièmes » s’écrit 5,02.', 'Les dixièmes sont juste après la virgule. Les dizaines, elles, sont avant la virgule.');
+  K('x10', 'Multiplier ou diviser par 10, 100, 1 000', 'On multiplie par 10 : chaque chiffre vaut 10 fois plus, le nombre grandit. On divise par 10 : il devient plus petit. Un rang pour 10, deux pour 100, trois pour 1 000.', '3,47 × 100 = 347 et 3,47 ÷ 10 = 0,347.', 'On n’ajoute pas juste un zéro à la fin : 2,5 × 10 = 25, pas 2,50.');
+  K('cmp-dec', 'Comparer des nombres décimaux', 'On compare d’abord la partie avant la virgule. Si elle est pareille, on compare les dixièmes, puis les centièmes, puis les millièmes.', '4,5 est plus grand que 4,38, car 5 dixièmes c’est plus que 3 dixièmes. Astuce : écris 4,50 et 4,38.', 'Un nombre qui a plus de chiffres après la virgule n’est pas forcément plus grand.');
+  K('op-dec', 'Additionner et soustraire avec des virgules', 'On écrit les virgules l’une sous l’autre, puis on calcule colonne par colonne. On complète avec des zéros si besoin.', '12,5 + 3,48 : on écrit 12,50 + 3,48 = 15,98.', 'N’aligne pas les derniers chiffres : aligne les virgules.');
+  K('mul-dec', 'Multiplier avec des virgules', 'On calcule d’abord sans les virgules. Puis on compte combien il y a de chiffres après la virgule en tout, et on en met autant dans le résultat.', '1,2 × 0,3 : 12 × 3 = 36. Il y a 2 chiffres après les virgules, donc 0,36.', 'Multiplier par un nombre plus petit que 1 donne un résultat plus petit.');
+  K('frac-dec', 'Fractions sur 10, 100, 1 000', 'Diviser par 10, 100 ou 1 000, c’est écrire des dixièmes, des centièmes ou des millièmes.', `${F(37, 100)} = 0,37 ; ${F(6, 10)} = 0,6 ; ${F(1250, 1000)} = 1,25.`, `${F(7, 100)} s’écrit 0,07 et pas 0,7 : ce sont 7 centièmes.`);
+  K('arrondir', 'Arrondir un nombre', 'On garde les chiffres jusqu’au rang demandé, puis on regarde le chiffre juste après. 0, 1, 2, 3, 4 : on ne change rien. 5, 6, 7, 8, 9 : on ajoute 1 au dernier chiffre gardé.', '8,47 arrondi au dixième : après le 4 il y a un 7, donc 8,5. Et 8,43 donne 8,4.', 'Arrondir, ce n’est pas seulement couper le nombre.');
+  K('graduation', 'Lire une droite graduée', 'Compte en combien de parts égales l’unité est partagée. Une part vaut 1 divisé par ce nombre. Puis compte les parts depuis le nombre entier de départ.', 'Entre 3 et 4, il y a 5 parts : chaque part vaut 1 ÷ 5 = 0,2. La 2<sup>e</sup> graduation est 3,4.', 'Une graduation ne vaut pas toujours 0,1 : cela dépend du nombre de parts.');
+  K('encadrer', 'Encadrer un nombre', 'Encadrer, c’est trouver le nombre juste avant et le nombre juste après.', 'Entre deux entiers : 12 &lt; 12,67 &lt; 13. Au dixième : 12,6 &lt; 12,67 &lt; 12,7.', 'Encadrer, ce n’est pas arrondir : on veut les deux voisins.');
+  K('monnaie', 'Rendre la monnaie', 'Étape 1 : on additionne tous les prix. Étape 2 : on fait le billet donné moins ce total.', '3,20 € + 4,50 € = 7,70 €. Avec un billet de 10 €, on rend 10 − 7,70 = 2,30 €.', 'Ne t’arrête pas au total : la question demande ce qu’on rend.');
+  K('double', 'Double, moitié, dixième', 'Le double : × 2. La moitié : ÷ 2. Le dixième : ÷ 10.', 'Le double de 3,6 est 7,2. La moitié de 3,6 est 1,8. Le dixième de 3,6 est 0,36.', 'Le double est plus grand. La moitié et le dixième sont plus petits.');
+  K('ordre-grandeur', 'Trouver un ordre de grandeur', 'On remplace chaque nombre par un nombre proche et facile, puis on calcule de tête.', '398 + 212, c’est proche de 400 + 200 = 600.', 'On ne cherche pas le résultat exact, mais un résultat proche.');
+  K('mental', 'Astuces de calcul de tête', '× 11 : on fait × 10, puis on ajoute une fois le nombre. × 99 : on fait × 100, puis on enlève une fois le nombre. × 0,5 : on prend la moitié. × 0,1 : on divise par 10.', '23 × 11 = 230 + 23 = 253 et 23 × 99 = 2 300 − 23 = 2 277.', 'Multiplier par 0,5 ou par 0,1 rend un nombre positif plus petit.');
+
+  /* ---------- Nombres relatifs et priorités ---------- */
+  K('rel-add', 'Additionner et soustraire des nombres relatifs', 'Pense à un ascenseur : + on monte, − on descend. Enlever un nombre, c’est ajouter son opposé : deux signes − qui se touchent deviennent un +.', '3 − 8 = −5 ; −4 + 6 = 2 ; 5 − (−2) = 5 + 2 = 7.', 'La règle « moins et moins font plus » ne marche pas pour −4 − 3 : on descend deux fois, donc −7.');
+  K('rel-ctx', 'Températures et altitudes', 'Ça monte : on ajoute. Ça baisse : on enlève. Un écart, c’est le plus grand nombre moins le plus petit.', 'Il fait −3 °C et la température monte de 8 °C : −3 + 8 = 5 °C. Écart entre −4 °C et 9 °C : 9 − (−4) = 13 °C.', 'Quand un nombre est sous zéro et l’autre au-dessus, l’écart passe par zéro : on additionne les deux morceaux.');
+  K('rel-mul', 'Multiplier et diviser des nombres relatifs', 'Deux nombres de même signe : le résultat est positif. Deux signes différents : le résultat est négatif. Ensuite, on calcule sans s’occuper des signes.', '(−3) × (−4) = 12 ; (−3) × 4 = −12 ; (−20) ÷ 5 = −4.', 'Cette règle est pour × et ÷, pas pour + et −.');
+  K('rel-signe', 'Le signe d’un long produit', 'On compte les nombres négatifs. Un nombre pair (0, 2, 4…) : résultat positif. Un nombre impair (1, 3, 5…) : résultat négatif.', '(−2) × 3 × (−5) : 2 nombres négatifs, donc positif. (−2) × 3 × 5 : 1 seul, donc négatif.', 'On compte les signes −, pas tous les nombres. Une puissance compte plusieurs fois : (−2)³, c’est 3 nombres négatifs.');
+  K('priorites', 'L’ordre des calculs', 'D’abord les parenthèses, puis les puissances, puis × et ÷, et enfin + et −. À égalité, on va de gauche à droite.', '4 + 3 × 5 = 4 + 15 = 19. Et 10 − 2 × (1 + 3) = 10 − 2 × 4 = 2.', 'On ne calcule pas toujours de gauche à droite : 4 + 3 × 5 ne fait pas 7 × 5.');
+  K('rel-cmp', 'Comparer des nombres relatifs', 'Un nombre négatif est plus petit qu’un nombre positif. Entre deux nombres négatifs, le plus petit est le plus loin de zéro.', '−8 est plus petit que −3, comme −8 °C est plus froid que −3 °C.', '8 est plus grand que 3, mais −8 est plus petit que −3.');
+  K('rel-dist', 'Distance entre deux points', 'On fait le plus grand nombre moins le plus petit. Une distance est toujours positive.', 'Entre −2 et 5 : 5 − (−2) = 5 + 2 = 7.', 'Si les points sont de chaque côté de zéro, on additionne les deux distances jusqu’à zéro.');
+
+  /* ---------- Fractions ---------- */
+  K('fr-simp', 'Simplifier une fraction', 'On divise le haut et le bas par le même nombre. On recommence jusqu’à ne plus pouvoir : la fraction est alors « irréductible ».', `${F(12, 18)} : on divise par 6 en haut et en bas, on obtient ${F(2, 3)}.`, 'On divise en haut ET en bas. On ne soustrait jamais le même nombre.');
+  K('fr-add', 'Additionner ou soustraire des fractions', 'Il faut le même nombre en bas (le même dénominateur). Ensuite, on additionne ou on soustrait seulement les nombres du haut. Le bas ne change pas.', `${F(1, 2)} + ${F(1, 3)} = ${F(3, 6)} + ${F(2, 6)} = ${F(5, 6)}.`, `On n’additionne jamais les nombres du bas : une moitié de pizza plus un tiers, ce n’est pas ${F(2, 5)}.`);
+  K('fr-mul', 'Multiplier des fractions', 'On multiplie les nombres du haut entre eux, et les nombres du bas entre eux. Puis on simplifie.', `${F(2, 3)} × ${F(5, 7)} = ${F(10, 21)}.`, 'Pour multiplier, pas besoin du même nombre en bas. C’est seulement pour + et −.');
+  K('fr-div', 'Diviser par une fraction', 'Diviser par une fraction, c’est multiplier par son inverse : on garde la première, on retourne la deuxième.', `${F(2, 3)} ÷ ${F(5, 7)} = ${F(2, 3)} × ${F(7, 5)} = ${F(14, 15)}.`, 'On retourne seulement la deuxième fraction, celle qui est après le ÷. Un entier comme 4 se retourne en ' + F(1, 4) + '.');
+  K('fr-de', 'Prendre une fraction d’un nombre', 'On divise par le nombre du bas pour avoir une part. Puis on multiplie par le nombre du haut pour avoir toutes les parts.', `${F(3, 5)} de 20 : 20 ÷ 5 = 4, puis 4 × 3 = 12.`, 'Ne t’arrête pas à une seule part.');
+  K('fr-reste', 'Fraction de ce qui reste', `D’abord, on calcule ce qui reste : 1 moins la fraction dépensée. Ensuite, on prend la fraction de ce reste : « de » veut dire ×.`, `On dépense ${F(1, 4)}, il reste ${F(3, 4)}. Puis on dépense ${F(1, 3)} du reste : ${F(1, 3)} × ${F(3, 4)} = ${F(1, 4)} du total.`, 'La deuxième fraction ne porte pas sur tout l’argent, mais seulement sur ce qui reste. Relis bien ce qu’on te demande à la fin.');
+  K('fr-prio', 'Fractions et ordre des calculs', 'Comme avec les autres nombres : on fait la multiplication avant l’addition. Ensuite, on met le même nombre en bas pour additionner.', `${F(1, 2)} + ${F(1, 3)} × ${F(3, 4)} = ${F(1, 2)} + ${F(1, 4)} = ${F(3, 4)}.`, 'Ne commence pas par l’addition, même si elle est écrite en premier.');
+  K('fr-cmp', 'Comparer deux fractions', 'Si le nombre du bas est le même, la plus grande fraction a le plus grand nombre en haut. Sinon, on les met d’abord sur le même nombre en bas.', `${F(2, 3)} et ${F(5, 6)} : ${F(2, 3)} = ${F(4, 6)}, donc ${F(2, 3)} &lt; ${F(5, 6)}.`, 'Un grand nombre en bas ne rend pas la fraction plus grande : les parts sont plus petites.');
+  K('fr-un', 'Comparer une fraction à 1', 'Si le haut est plus grand que le bas, la fraction dépasse 1. S’il est plus petit, elle est en dessous de 1. Si c’est pareil, elle vaut 1.', `${F(7, 5)} est plus grand que 1. ${F(4, 5)} est plus petit que 1.`, 'Pense à un gâteau coupé en 5 : 7 parts, c’est plus d’un gâteau.');
+  K('fr-egal', 'Fractions égales', 'On multiplie le haut et le bas par le même nombre : la fraction garde la même valeur.', `${F(3, 4)} = ${F(15, 20)}, car 4 × 5 = 20, donc on fait aussi 3 × 5 = 15.`, 'On multiplie, on n’ajoute pas.');
+  K('fr-part', 'Écrire une fraction de partage', 'En bas : le nombre total de parts égales. En haut : le nombre de parts dont on parle.', `Une pizza en 8 parts, on en mange 3 : ${F(3, 8)} mangés et ${F(5, 8)} qui restent.`, 'Regarde bien la question : les parts mangées ou les parts qui restent ?');
+  K('fr-quot', 'Une fraction est une division', `${F('a', 'b')} veut dire a ÷ b : le haut divisé par le bas.`, `${F(3, 4)} = 3 ÷ 4 = 0,75. Et 4 × ${F(3, 4)} = 3.`, `${F(3, 4)} ne s’écrit pas 3,4. Et on ne divise pas le bas par le haut.`);
+
+  /* ---------- Puissances ---------- */
+  K('puissance', 'Calculer une puissance', 'Le petit nombre en haut (l’exposant) dit combien de fois on écrit le nombre dans la multiplication.', '2⁵ = 2 × 2 × 2 × 2 × 2 = 32. Et (−3)² = (−3) × (−3) = 9.', '2⁵ ne fait pas 2 × 5. Sans parenthèses, le signe − reste devant : −3² = −9.');
+  K('p10', 'Calculer avec les puissances de 10', 'On multiplie : on ajoute les exposants. On divise : on les soustrait. Puissance d’une puissance : on les multiplie.', '10² × 10³ = 10⁵ ; 10⁶ ÷ 10² = 10⁴ ; (10²)³ = 10⁶.', 'Pour 10² × 10³, on n’écrit pas 10⁶ : on ajoute les exposants.');
+  K('p10-dec', 'Lire une puissance de 10', 'Exposant positif : 1 suivi de ce nombre de zéros. Exposant négatif : un petit nombre, qui commence par 0,…', '10³ = 1 000 et 10⁻³ = 0,001. Donc 4,2 × 10³ = 4 200 et 4,2 × 10⁻³ = 0,0042.', 'Un exposant négatif ne donne pas un nombre négatif, mais un nombre très petit.');
+  K('sci', 'La notation scientifique', 'On écrit un nombre entre 1 et 10 (sans aller jusqu’à 10), multiplié par une puissance de 10. L’exposant dit de combien de rangs la virgule a bougé.', '52 000 = 5,2 × 10⁴ et 0,0052 = 5,2 × 10⁻³.', 'Un seul chiffre avant la virgule, et pas zéro : 52 × 10³ n’est pas une notation scientifique.');
+  K('sci-calc', 'Multiplier et diviser en notation scientifique', 'On calcule les nombres ensemble, puis les puissances de 10 ensemble. À la fin, on vérifie que le nombre devant est entre 1 et 10.', '(4 × 10³) × (5 × 10²) = 20 × 10⁵ = 2 × 10⁶.', 'Si le nombre devant dépasse 10, il faut encore le réécrire : 20 = 2 × 10¹.');
+  K('sci-ctx', 'Grands nombres dans un problème', 'On choisit d’abord l’opération (× ou ÷), et on vérifie les unités. Ensuite, on calcule les nombres d’un côté et les puissances de 10 de l’autre.', 'Combien de fois 6 × 10⁵ est plus grand que 2 × 10³ ? (6 ÷ 2) × 10² = 300 fois.', 'Regarde l’unité de temps : si la vitesse est « par seconde », la durée doit être en secondes.');
+  K('prefixe', 'Milli, micro, nano…', 'Kilo = 10³, méga = 10⁶, giga = 10⁹. Milli = 10⁻³, micro = 10⁻⁶, nano = 10⁻⁹.', '5 mm = 5 × 10⁻³ m et 2 km = 2 × 10³ m.', 'Plus petit que l’unité : l’exposant est négatif.');
+  K('sci-cmp', 'Comparer des nombres en notation scientifique', 'On regarde d’abord l’exposant de 10 : le plus grand exposant donne le plus grand nombre. Si c’est le même, on compare les nombres devant.', '2 × 10⁶ est plus grand que 9 × 10⁴, car 6 &gt; 4.', 'Avec des exposants négatifs, −2 est plus grand que −5 : 10⁻² &gt; 10⁻⁵.');
+  K('p-neg', 'Un exposant négatif', `a⁻ⁿ, c’est l’inverse de aⁿ : 1 divisé par aⁿ.`, `2⁻³ = ${F(1, '2³')} = ${F(1, 8)}.`, 'L’exposant négatif ne met pas de signe − devant le résultat.');
+
+  /* ---------- Arithmétique ---------- */
+  K('divis', 'Reconnaître un nombre divisible', 'Par 2 : il finit par 0, 2, 4, 6 ou 8. Par 5 : il finit par 0 ou 5. Par 10 : il finit par 0. Par 3 ou par 9 : on additionne ses chiffres, et la somme doit être divisible par 3 ou par 9.', '471 : 4 + 7 + 1 = 12. 12 est divisible par 3 mais pas par 9, donc 471 aussi.', 'Pour 3 et 9, on ne regarde pas le dernier chiffre : on regarde la somme.');
+  K('premier', 'Les nombres premiers', 'Un nombre premier a exactement deux diviseurs : 1 et lui-même. Les premiers sont 2, 3, 5, 7, 11, 13, 17, 19…', '13 est premier. 21 ne l’est pas, car 21 = 3 × 7.', 'Impair ne veut pas dire premier : 9, 15 et 21 sont impairs mais pas premiers. Et 1 n’est pas premier.');
+  K('facteurs', 'Décomposer en facteurs premiers', 'On divise par 2 tant que c’est possible, puis par 3, puis par 5, puis par 7… jusqu’à arriver à 1. On écrit tous les diviseurs utilisés avec des ×.', '60 = 2 × 30 = 2 × 2 × 15 = 2² × 3 × 5.', 'Chaque nombre du produit doit être premier : 4 × 15 n’est pas fini.');
+  K('pgcd', 'Faire le plus de lots identiques', 'On cherche le plus grand nombre qui divise les deux quantités. C’est le nombre de lots. Pour savoir ce qu’il y a dans un lot, on divise chaque quantité par ce nombre.', '12 stylos et 18 gommes : 6 divise 12 et 18. On fait 6 lots de 2 stylos et 3 gommes.', 'Relis la question : veut-on le nombre de lots, ou ce qu’il y a dans un lot ?');
+  K('fr-premiers', 'Simplifier grâce aux facteurs premiers', 'On décompose le haut et le bas en nombres premiers, puis on barre ceux qui sont en haut et en bas.', `${F(42, 30)} = ${F('2 × 3 × 7', '2 × 3 × 5')} = ${F(7, 5)}.`, 'On barre un nombre en haut avec un seul nombre pareil en bas, pas plus.');
+  K('euclide', 'Le reste d’une division', 'On cherche combien de fois le nombre rentre en entier. Ce qui n’est pas partagé, c’est le reste. Le reste est toujours plus petit que le diviseur.', '47 ÷ 6 : 6 × 7 = 42, il reste 47 − 42 = 5.', 'Le quotient (7) et le reste (5) sont deux nombres différents.');
+  K('vrai-faux', 'Vrai ou faux pour tous les nombres', 'Un seul exemple qui ne marche pas suffit pour dire « faux ». Pour dire « vrai », il faut que ça marche toujours. Essaie plusieurs nombres, même les petits.', '« Tout multiple de 3 est impair » : 6 est un multiple de 3 et il est pair, donc c’est faux.', 'N’oublie pas le nombre 2 : c’est le seul nombre premier qui est pair.');
+  K('diviseurs', 'Compter les diviseurs', 'On cherche toutes les multiplications qui donnent le nombre, en commençant par 1. Chaque multiplication donne deux diviseurs (un seul si les deux nombres sont égaux).', '12 = 1 × 12 = 2 × 6 = 3 × 4. Il a 6 diviseurs : 1, 2, 3, 4, 6, 12.', 'N’oublie pas 1 et le nombre lui-même.');
+  K('multiple', 'Trouver un multiple', 'Les multiples de 7 sont les résultats de la table de 7 : 7, 14, 21, 28… On avance jusqu’à atteindre ou dépasser le nombre demandé.', 'Plus petit multiple de 6 supérieur ou égal à 40 : 36 est trop petit, donc 42.', '« Supérieur ou égal » : ta réponse ne peut pas être plus petite que le nombre donné.');
+
+  /* ---------- Calcul littéral ---------- */
+  K('reduire', 'Réduire une expression', 'On range par familles : les x² ensemble, les x ensemble, les nombres seuls ensemble. Le signe devant un terme voyage avec lui.', '5x + 3 − 2x + 4 = (5x − 2x) + (3 + 4) = 3x + 7.', 'On ne mélange pas les familles : 3x + 7 ne fait pas 10x, comme 3 pommes et 7 poires ne font pas 10 pommes.');
+  K('remplacer', 'Remplacer x par un nombre', 'On remplace chaque x par le nombre, avec des parenthèses s’il est négatif. Un nombre collé à x veut dire « fois ». Puis on respecte l’ordre des calculs.', 'Pour x = −2 : 3x² + x = 3 × (−2)² + (−2) = 3 × 4 − 2 = 10.', '3x avec x = 4 ne s’écrit pas 34 : c’est 3 × 4 = 12. Et (−2)² = 4, positif.');
+  K('dev-simple', 'Développer avec une parenthèse', 'Le nombre devant la parenthèse multiplie TOUS les termes à l’intérieur.', '3(x + 4) = 3 × x + 3 × 4 = 3x + 12. Et −2(x − 5) = −2x + 10.', 'N’oublie pas le deuxième terme : 3(x + 4) n’est pas 3x + 4. Avec un nombre négatif devant, fais attention aux signes.');
+  K('dev-double', 'Développer deux parenthèses', 'Chaque terme de la première parenthèse multiplie chaque terme de la deuxième : 4 multiplications. Puis on réduit.', '(x + 2)(x + 5) = x² + 5x + 2x + 10 = x² + 7x + 10.', 'On ne multiplie pas seulement les premiers entre eux et les derniers entre eux.');
+  K('identites', 'Les identités remarquables', '(a + b)² = a² + 2ab + b². (a − b)² = a² − 2ab + b². (a + b)(a − b) = a² − b².', '(x + 3)² = x² + 2 × x × 3 + 3² = x² + 6x + 9. Et (x + 3)(x − 3) = x² − 9.', 'Le carré d’une somme a un terme au milieu : (x + 3)² n’est pas x² + 9.');
+  K('fac-simple', 'Factoriser', 'Factoriser, c’est le contraire de développer : on cherche ce qui est commun aux deux termes et on le met devant une parenthèse.', '6x + 15 = 3 × 2x + 3 × 5 = 3(2x + 5). Et x² + 4x = x(x + 4).', 'Vérifie en redéveloppant : tu dois retrouver l’expression de départ. Si tout le terme est commun, il reste 1 : 5x + 5 = 5(x + 1).');
+  K('fac-id', 'Factoriser avec une identité remarquable', 'Deux carrés avec un − entre eux : a² − b² = (a − b)(a + b). Trois termes : a² + 2ab + b² = (a + b)² ou a² − 2ab + b² = (a − b)².', 'x² − 36 = (x − 6)(x + 6). Et x² + 10x + 25 = (x + 5)².', 'Avec trois termes, le signe dans la parenthèse est celui du terme du milieu, celui qui a un x.');
+  K('fac-com', 'Factoriser quand une parenthèse se répète', 'La parenthèse qui se répète est le facteur commun. On la met devant, et on rassemble le reste dans un crochet qu’on réduit.', '(x + 1)(x + 2) + (x + 1)(3x − 5) = (x + 1)[(x + 2) + (3x − 5)] = (x + 1)(4x − 3).', 'Dans le crochet, on additionne : on ne multiplie pas.');
+  K('programme', 'Un programme de calcul avec x', 'On suit les étapes une par une et on écrit le résultat à chaque ligne. Si une étape porte sur tout le résultat, on met des parenthèses.', '« Ajouter 3, puis mettre au carré » : avec x, cela donne (x + 3)². Avec 2, cela donne (2 + 3)² = 25.', 'Sans parenthèses, le calcul change : x + 3² n’est pas (x + 3)².');
+  K('traduire', 'Écrire avec x', 'x remplace un nombre qu’on ne connaît pas encore. « x objets à 3 € » s’écrit 3x. Ensuite, on ajoute le reste.', '4 € par entrée et 10 € de carte : 4x + 10. Périmètre d’un rectangle de côtés x et x + 2 : 2x + 2(x + 2) = 4x + 4.', 'Pour un périmètre, on additionne tous les côtés. Pour une aire, on multiplie longueur par largeur.');
+  K('prod-x', 'Multiplier des x', 'On multiplie les nombres ensemble, puis les x ensemble : x × x = x², et x² × x = x³.', '4x × 3x = 12x². Et 5x × 2 = 10x.', 'x × x n’est pas 2x. C’est x + x qui fait 2x.');
+  K('ecr-x', 'Écrire plus simplement avec des lettres', 'On enlève le signe × devant une lettre et on met le nombre en premier. x × x s’écrit x². x + x s’écrit 2x.', '5 × a = 5a ; a × a × 3 = 3a² ; 2x + x = 3x.', 'x tout seul, c’est 1x : donc 6x + x = 7x.');
+  K('astuce-id', 'Calculer de tête avec une identité', 'On coupe le nombre en une dizaine ou une centaine ronde, plus ou moins un petit nombre. Puis on utilise l’identité.', '52² = (50 + 2)² = 2 500 + 200 + 4 = 2 704. Et 98 × 102 = 100² − 2² = 9 996.', 'N’oublie pas le terme du milieu : 2 × 50 × 2 = 200.');
+  K('li-vf', 'Vérifier une égalité avec x', 'On développe ou on réduit un côté et on regarde si on trouve l’autre. On peut aussi essayer avec un nombre : si ça ne marche pas une fois, c’est faux.', '« x + x = x² » : avec x = 3, on a 6 d’un côté et 9 de l’autre, donc c’est faux.', 'Essayer avec 0, 1 ou 2 peut tromper : prends plutôt 3 ou 5. Et un essai réussi ne prouve pas que c’est toujours vrai.');
+
+  /* ---------- Équations ---------- */
+  K('tester', 'Tester une égalité', 'On remplace x par le nombre à gauche, puis à droite. Si les deux résultats sont pareils, c’est vrai. Sinon, c’est faux.', '2x + 1 = x + 4 avec x = 3 : à gauche 7, à droite 7, donc 3 est une solution.', 'Il faut calculer les deux côtés séparément, avec le même nombre.');
+  K('eq-simple', 'Une équation en une étape', 'On fait l’opération contraire des deux côtés : + devient −, et × devient ÷.', 'x + 5 = 12 donne x = 12 − 5 = 7. Et 3x = 18 donne x = 18 ÷ 3 = 6.', '3x veut dire 3 fois x : pour enlever le 3, on divise, on ne soustrait pas.');
+  K('eq-deux', 'Une équation en deux étapes', 'On enlève d’abord le nombre seul, des deux côtés. Ensuite, on divise par le nombre collé à x.', '4x + 3 = 23 : on enlève 3, donc 4x = 20, puis x = 20 ÷ 4 = 5.', 'Ce que tu fais d’un côté, tu le fais aussi de l’autre, comme sur une balance.');
+  K('eq-deuxcotes', 'Des x des deux côtés', 'S’il y a des parenthèses, on les développe. Puis on met tous les x d’un côté et tous les nombres de l’autre. Enfin, on divise.', '5x + 2 = 3x + 10 : on enlève 3x, donc 2x + 2 = 10, puis 2x = 8, donc x = 4.', 'Quand tu enlèves des x d’un côté, enlève les mêmes de l’autre côté. Vérifie à la fin en remplaçant x.');
+  K('prod-nul', 'Un produit égal à zéro', 'Si une multiplication donne 0, alors un des deux morceaux vaut 0. On écrit donc deux petites équations.', '(x − 4)(x + 1) = 0 : soit x − 4 = 0 donc x = 4, soit x + 1 = 0 donc x = −1.', 'Le signe change : x − 4 = 0 donne 4, et pas −4. Il faut écrire les deux solutions.');
+  K('carre', 'Une équation avec un carré', 'Un carré égal à un nombre positif : il y a deux possibilités, un nombre et son opposé. Égal à 0 : une seule solution. Égal à un nombre négatif : aucune.', 'x² = 25 donne x = 5 ou x = −5. Et (x − 1)² = 25 donne x − 1 = 5 ou x − 1 = −5, donc x = 6 ou x = −4.', 'On oublie souvent la solution négative : (−5)² fait aussi 25.');
+  K('nb-sol', 'Combien de solutions ?', 'x² = nombre positif : deux solutions. x² = 0 : une seule. x² = nombre négatif : aucune. Un produit nul donne une solution par morceau, sauf si les morceaux sont identiques.', 'x² = −4 n’a pas de solution : un carré n’est jamais négatif. (x − 2)(x − 2) = 0 n’a qu’une solution : 2.', 'Compte les solutions différentes, pas le nombre de parenthèses.');
+  K('eq-pb', 'Un problème avec une équation', 'On choisit x pour ce qu’on cherche. On traduit chaque phrase du texte avec x. On écrit une égalité, puis on la résout.', 'Léa a x billes et Tom en a 3 fois plus. Ensemble, ils en ont 20 : x + 3x = 20, donc 4x = 20 et x = 5.', 'À la fin, relis la question : veut-on x, ou un autre nombre ? Vérifie avec le texte.');
+  K('eq-frac', 'Une équation avec x divisé', 'On enlève d’abord le nombre seul. Puis, comme x est divisé, on multiplie des deux côtés.', `${F('x', 3)} + 2 = 6 : on enlève 2, donc ${F('x', 3)} = 4, puis x = 4 × 3 = 12.`, 'Le contraire de diviser, c’est multiplier : on ne divise pas encore une fois.');
+  K('eq-traduire', 'Traduire une phrase en équation', 'On suit l’ordre des mots. Si on ajoute d’abord et qu’on multiplie après, il faut des parenthèses.', '« Je multiplie par 2, puis j’ajoute 5 » : 2x + 5. « J’ajoute 5, puis je multiplie par 2 » : 2(x + 5).', 'L’ordre change tout : 2x + 5 et 2(x + 5) ne sont pas pareils.');
+
+  /* ---------- Proportionnalité et pourcentages ---------- */
+  K('propor', 'Calculer avec la proportionnalité', 'On cherche d’abord la valeur pour 1. Ensuite, on multiplie par la quantité demandée.', '4 kg coûtent 10 €. 1 kg coûte 10 ÷ 4 = 2,50 €. Donc 6 kg coûtent 6 × 2,50 = 15 €.', '2 kg de plus ne veut pas dire 2 € de plus : on multiplie, on n’ajoute pas.');
+  K('prop-tab', 'Reconnaître un tableau de proportionnalité', 'On divise chaque nombre du bas par celui du haut. Si on trouve toujours le même résultat, c’est proportionnel.', '2 → 6 et 5 → 15 : 6 ÷ 2 = 3 et 15 ÷ 5 = 3, donc oui. Avec 5 → 14, ce serait non.', 'Il faut vérifier toutes les colonnes : une seule qui ne marche pas, et c’est non.');
+  K('pct-de', 'Calculer un pourcentage d’un nombre', '« 20 % » veut dire 20 pour 100. On multiplie par 20, puis on divise par 100.', '20 % de 60 : 60 × 20 ÷ 100 = 12.', '50 % c’est la moitié, 25 % le quart, 10 % le dixième. Prendre 20 %, ce n’est pas enlever 20.');
+  K('pct-trouver', 'Trouver un pourcentage', 'On divise la partie par le total, puis on multiplie par 100.', '12 filles sur 30 élèves : 12 ÷ 30 = 0,4, et 0,4 × 100 = 40 %.', 'Le total va en bas de la division. N’oublie pas le × 100.');
+  K('pct-evol', 'Augmenter ou baisser de …%', 'On calcule d’abord le pourcentage du prix. Puis on l’ajoute si ça augmente, ou on l’enlève si ça baisse.', '50 € avec 20 % de réduction : 20 % de 50 = 10 €, donc 50 − 10 = 40 €. Ou directement 50 × 0,80 = 40 €.', 'On n’enlève pas 20 € : on enlève 20 % du prix. Et ne t’arrête pas au montant de la réduction.');
+  K('pct-coef', 'Le nombre qui multiplie', 'Augmenter de 20 % : × 1,20 (100 % + 20 %). Baisser de 20 % : × 0,80 (100 % − 20 %).', 'Hausse de 5 % : × 1,05. Baisse de 35 % : × 0,65.', 'Une hausse donne un nombre plus grand que 1. Une baisse donne un nombre plus petit que 1. Et 5 % donne 0,05, pas 0,5.');
+  K('pct-avant', 'Retrouver le prix de départ', 'Prix de départ × coefficient = prix final. Donc, pour revenir en arrière, on divise le prix final par le coefficient.', 'Après 20 % de réduction, un jeu coûte 40 €. Prix de départ : 40 ÷ 0,80 = 50 €.', 'On ne rajoute pas 20 % au prix final : les 20 % étaient calculés sur l’ancien prix.');
+  K('pct-suite', 'Plusieurs pourcentages à la suite', 'On multiplie les coefficients l’un après l’autre. Puis on compare le résultat à 1 pour trouver le pourcentage total.', '+ 10 % puis − 10 % : 1,10 × 0,90 = 0,99. C’est une baisse de 1 %, pas 0 %.', 'On n’additionne pas les pourcentages : le deuxième s’applique au nouveau prix.');
+  K('pct-taux', 'Trouver le pourcentage de hausse ou de baisse', 'On calcule la différence entre les deux valeurs. On la divise par la valeur de départ, puis on multiplie par 100.', 'De 50 € à 60 € : différence 10 €, et 10 ÷ 50 × 100 = 20 % de hausse.', 'On divise par l’ancienne valeur (le départ), pas par la nouvelle.');
+  K('pct-retour', 'Revenir au prix de départ', 'On cherche le nombre qui annule la hausse : 1 divisé par le coefficient. Puis on regarde combien il manque pour arriver à 1.', 'Hausse de 25 % : × 1,25. Pour revenir : 1 ÷ 1,25 = 0,80, donc une baisse de 20 %.', 'Ce n’est pas le même pourcentage : la baisse se calcule sur un prix plus grand.');
+  K('offre', 'Lire une offre promotionnelle', 'On cherche combien d’articles on paie vraiment, et à quel prix. Puis on multiplie et on additionne.', '« 3 achetés, le 4<sup>e</sup> offert », à 10 € l’article : on paie 3 × 10 = 30 € pour 4 articles.', 'Un article offert compte dans ce qu’on emporte, mais pas dans ce qu’on paie.');
+  K('ratio', 'Partager selon un ratio', 'On additionne les nombres du ratio pour savoir combien il y a de parts. On divise le total par ce nombre : c’est une part. Puis on donne à chacun ses parts.', '40 € dans le ratio 3 : 5. Il y a 8 parts de 5 €. Le premier a 3 × 5 = 15 €, le second 25 €.', 'On ne divise pas le total par 3 : il y a 8 parts en tout.');
+  K('prix-unite', 'Comparer deux prix', 'On calcule le prix pour la même quantité (par exemple 1 kg) dans les deux cas. Puis on compare.', '500 g à 3 € : 1 kg coûte 6 €. 2 kg à 11 € : 1 kg coûte 5,50 €. Le deuxième est le moins cher.', 'Le paquet qui affiche le plus petit prix n’est pas toujours le moins cher au kilo.');
+
+  /* ---------- Fonctions ---------- */
+  K('image', 'Calculer une image', 'f est comme une machine : on met x, elle donne f(x). Pour calculer f(3), on remplace tous les x par 3.', 'f(x) = 4x − 1 : f(3) = 4 × 3 − 1 = 11. L’image de 3 est 11.', 'Si le nombre est négatif, mets des parenthèses : (−2)² = 4. Et x² veut dire x × x, pas 2 × x.');
+  K('antecedent', 'Trouver un antécédent', 'On connaît le résultat de la machine et on cherche le nombre de départ. On écrit f(x) = le résultat, et on résout l’équation.', 'f(x) = 2x + 1. Antécédent de 9 : 2x + 1 = 9, donc 2x = 8 et x = 4.', 'Ne remplace pas x par 9 : 9 est le résultat, pas le départ.');
+  K('fo-tab', 'Lire un tableau de valeurs', 'La ligne x donne les nombres de départ. La ligne f(x) donne les résultats, juste en dessous. L’image se lit dans la ligne f(x).', 'Si sous x = 2 on lit 7, alors l’image de 2 est 7, et 2 est un antécédent de 7.', 'Ne mélange pas les deux lignes : cherche d’abord le nombre dans la bonne ligne.');
+  K('fo-graph', 'Lire un graphique', 'Pour une image : pars de x sur l’axe horizontal, va jusqu’à la courbe, puis lis sur l’axe vertical. Pour un antécédent : fais le chemin dans l’autre sens.', 'Si la courbe passe par le point (2 ; 5), l’image de 2 est 5, et 2 est un antécédent de 5.', 'Horizontal = départ (x). Vertical = résultat (f(x)).');
+  K('fo-type', 'Linéaire ou affine ?', 'f(x) = ax : fonction linéaire. f(x) = ax + b : fonction affine. S’il y a un x² ou une division par x, ce n’est ni l’un ni l’autre.', '5x est linéaire. 5x + 2 est affine. 5x² + 2 n’est pas affine.', 'Une fonction linéaire n’a pas de nombre tout seul. Elle donne 0 quand x = 0.');
+  K('fo-lin', 'Trouver une fonction linéaire', 'f(x) = ax. On trouve a en divisant le résultat par le nombre de départ.', 'f(4) = 12 : a = 12 ÷ 4 = 3, donc f(x) = 3x.', 'On divise le résultat par le départ, pas l’inverse.');
+  K('fo-aff', 'Trouver une fonction affine', 'f(x) = ax + b. Pour a : on divise la différence des résultats par la différence des x. Pour b : on remplace x par un des nombres connus.', 'f(1) = 5 et f(3) = 11 : a = (11 − 5) ÷ (3 − 1) = 3. Puis 3 × 1 + b = 5, donc b = 2.', 'Garde le même ordre en haut et en bas de la division.');
+  K('fo-ctx', 'Prix fixe et prix par unité', 'Le prix fixe se paie une seule fois. Le prix par kilomètre, par séance… est multiplié par x. On additionne les deux.', '3 € au départ et 2 € par km : f(x) = 2x + 3. Pour 5 km : 2 × 5 + 3 = 13 €. Avec 21 € : (21 − 3) ÷ 2 = 9 km.', 'Pour retrouver la distance, enlève d’abord le prix fixe, puis divise.');
+  K('fo-coef', 'Les nombres a et b d’une droite', 'Dans f(x) = ax + b, a est le nombre collé à x : il dit de combien on monte quand on avance de 1. b est le nombre seul : c’est là où la droite coupe l’axe vertical.', 'f(x) = −2x + 7 : a = −2 (la droite descend) et b = 7.', 'L’ordre peut changer : dans 7 − 2x, a est toujours −2, car il est collé à x.');
+  K('comparer-tarifs', 'Comparer deux tarifs', 'On calcule le prix avec chaque tarif, pour la même quantité, puis on compare. Pour savoir quand ils sont égaux, on écrit une équation.', 'A : 20 € + 3 € par entrée. B : 5 € par entrée. Égalité : 20 + 3x = 5x, donc 2x = 20 et x = 10. Après 10 entrées, A est moins cher.', 'Un abonnement est cher au début, mais devient intéressant si on y va souvent.');
+  K('fo-trad', 'Du programme à la fonction', 'On part de x et on écrit les opérations dans l’ordre. Si on multiplie après avoir ajouté, on met des parenthèses.', '« Multiplier par 3, puis ajouter 4 » : 3x + 4. « Ajouter 4, puis multiplier par 3 » : 3(x + 4).', 'L’ordre des étapes compte.');
+  K('fo-pt', 'Un point est-il sur la courbe ?', 'Le premier nombre du point est x, le second est le résultat. On calcule f(x) : si on trouve le second nombre, le point est sur la courbe.', 'f(x) = 3x − 1 et A(2 ; 5) : f(2) = 5, donc oui. Avec B(2 ; 6), ce serait non.', 'Ne mélange pas les deux nombres du point : x est toujours le premier.');
+  K('fo-pct', 'Pourcentage et fonction linéaire', 'Augmenter ou baisser de t %, c’est multiplier par un nombre. Plus grand que 1 : hausse. Plus petit que 1 : baisse. L’écart avec 1 donne le pourcentage.', 'f(x) = 1,15x : hausse de 15 %. f(x) = 0,7x : baisse de 30 %, car 1 − 0,7 = 0,3.', '× 0,7 n’est pas une baisse de 70 % : il reste 70 %, donc on a baissé de 30 %.');
+  K('fo-var', 'Croissante ou décroissante ?', 'On regarde le nombre collé à x. Positif : la droite monte (croissante). Négatif : elle descend (décroissante).', '4x − 9 est croissante. 9 − 4x est décroissante.', 'Ne regarde pas le nombre seul : seul le nombre collé à x compte.');
+  K('proportionnel', 'Est-ce proportionnel ?', 'C’est proportionnel si on multiplie toujours par le même nombre : la fonction est de la forme ax. Si x double, le résultat double aussi.', '3x : oui. 3x + 5 : non, à cause du + 5. x² : non, car si x double, x² est multiplié par 4.', 'Une droite qui ne passe pas par l’origine, ce n’est pas proportionnel.');
+
+  /* ---------- Statistiques ---------- */
+  K('moyenne', 'Calculer une moyenne', 'On additionne toutes les valeurs, puis on divise par le nombre de valeurs.', '8, 12 et 16 : (8 + 12 + 16) ÷ 3 = 36 ÷ 3 = 12.', 'Compte bien toutes les valeurs, même celles qui se répètent. La moyenne est toujours entre la plus petite et la plus grande.');
+  K('moy-pond', 'Moyenne avec des effectifs', 'L’effectif dit combien de fois la valeur apparaît. On multiplie chaque valeur par son effectif, on additionne tout, puis on divise par l’effectif total.', '2 élèves ont 10 et 3 élèves ont 15 : (2 × 10 + 3 × 15) ÷ 5 = 65 ÷ 5 = 13.', 'On divise par le nombre total d’élèves, pas par le nombre de colonnes.');
+  K('moy-cherche', 'Retrouver une note avec la moyenne', 'Moyenne × nombre de notes = total des points. On calcule le total voulu, puis on enlève ce qu’on a déjà.', 'Je veux 12 de moyenne sur 3 notes : total 36. J’ai 10 et 11, soit 21. Il me faut 36 − 21 = 15.', 'Compte aussi la note que tu cherches dans le nombre de notes.');
+  K('moy-ajout', 'Ajouter une note à une moyenne', 'On retrouve le total des points : moyenne × nombre de notes. On ajoute la nouvelle note. On divise par le nouveau nombre de notes.', '4 notes, moyenne 10 : total 40. Nouvelle note 15 : 55 ÷ 5 = 11.', 'On ne fait pas la moyenne entre l’ancienne moyenne et la nouvelle note.');
+  K('moy-glob', 'Moyenne de deux groupes', 'On calcule le total des points de chaque groupe (moyenne × nombre de personnes). On additionne les deux, puis on divise par le nombre total de personnes.', '10 élèves à 12 et 20 élèves à 15 : (120 + 300) ÷ 30 = 14.', 'On ne peut pas faire juste (12 + 15) ÷ 2 : le plus grand groupe compte plus.');
+  K('mediane', 'Trouver la médiane', 'On range les valeurs de la plus petite à la plus grande. La médiane est celle du milieu. S’il y en a deux au milieu, on prend la moyenne des deux.', '3 ; 5 ; 8 ; 9 ; 20 : la médiane est 8. Pour 3 ; 5 ; 8 ; 9 : (5 + 8) ÷ 2 = 6,5.', 'Range toujours d’abord. Et la médiane n’est pas la moyenne.');
+  K('med-eff', 'Médiane avec des effectifs', 'On calcule l’effectif total pour savoir quelle place est au milieu. Puis on additionne les effectifs de gauche à droite jusqu’à atteindre cette place.', '4 fois 10, 3 fois 12 et 2 fois 15 : 9 valeurs, le milieu est la 5<sup>e</sup>. Après les 4 premières, on est dans les 12 : la médiane est 12.', 'On cherche le milieu des personnes, pas le milieu des colonnes.');
+  K('etendue', 'Calculer l’étendue', 'L’étendue, c’est la plus grande valeur moins la plus petite. Elle dit si les valeurs sont regroupées (petite étendue) ou éparpillées (grande étendue).', '4 ; 9 ; 15 ; 7 : 15 − 4 = 11. De −2 à 6 : 6 − (−2) = 8.', 'Ce n’est pas la dernière valeur moins la première : cherche la plus grande et la plus petite.');
+  K('frequence', 'Calculer une fréquence', 'On divise l’effectif par le total. Pour l’avoir en %, on multiplie par 100.', '6 élèves sur 24 : 6 ÷ 24 = 0,25, soit 25 %.', 'Calcule d’abord le total en additionnant tous les effectifs.');
+  K('circulaire', 'Le diagramme circulaire', 'Le disque entier fait 360° et représente tout le monde. Angle = effectif ÷ total × 360. Dans l’autre sens : effectif = angle ÷ 360 × total.', '5 élèves sur 20 : 5 ÷ 20 × 360 = 90°.', 'Le tour complet fait 360°, pas 100° ni 180°.');
+  K('diagramme', 'Lire un diagramme en barres', 'La hauteur de la barre donne le nombre. « En tout » : on additionne toutes les barres. Pour un pourcentage : valeur ÷ total × 100.', 'Barres de 4, 7 et 9 : en tout 4 + 7 + 9 = 20. La première représente 4 ÷ 20 × 100 = 20 %.', 'Lis bien les graduations : une ligne ne vaut pas toujours 1.');
+  K('eff-total', 'Lire un tableau d’effectifs', 'La ligne « effectif » dit combien de personnes ont donné chaque réponse. Le total, c’est la somme de cette ligne.', 'Réponses 1, 2, 3 avec effectifs 5, 8, 2 : 5 + 8 + 2 = 15 personnes.', 'On additionne les effectifs, pas les valeurs de la première ligne.');
+  K('tab-double', 'Lire un tableau à deux entrées', 'On suit la bonne ligne et la bonne colonne : la case au croisement donne le nombre. « En tout » : on additionne toutes les cases demandées.', 'Filles en danse : ligne « Filles », colonne « Danse ».', 'Relis la question : parle-t-on d’une case, d’une ligne ou d’une colonne entière ?');
+  K('cumul', '« Au moins », « au plus »', '« Au moins 3 » : 3 et tout ce qui est plus grand. « Au plus 3 » : 3 et tout ce qui est plus petit. « Moins de 3 » : 3 n’est pas compté. On additionne les effectifs de toutes ces colonnes.', 'Effectifs 4, 6, 5, 2 pour 0, 1, 2, 3 : au moins 2, c’est 5 + 2 = 7.', '« Au moins 3 » veut bien dire que 3 est compté.');
+  K('pct-total', 'Retrouver le total avec un pourcentage', 'On connaît la partie et son pourcentage. On divise la partie par le pourcentage, puis on multiplie par 100.', '20 % des élèves, c’est 12 élèves. Total : 12 ÷ 20 × 100 = 60 élèves.', 'Le total est plus grand que la partie. On ne calcule pas 20 % de 12.');
+  K('moy-med', 'Comparer moyenne et médiane', 'On calcule les deux séparément. Moyenne : total ÷ nombre de valeurs. Médiane : la valeur du milieu quand tout est rangé.', '2 ; 3 ; 13 : moyenne 6, médiane 3. Une grande valeur tire la moyenne vers le haut.', 'Ne devine pas : range la série et fais les deux calculs.');
+
+  /* ---------- Probabilités ---------- */
+  K('proba', 'Calculer une probabilité', 'Probabilité = nombre de cas qui nous intéressent ÷ nombre total de cas. Le total va en bas.', `Un sac avec 3 billes rouges et 5 vertes : 8 billes en tout, donc P(rouge) = ${F(3, 8)}.`, `On compte toutes les billes en bas, même les rouges : ce n’est pas ${F(3, 5)}.`);
+  K('proba-de', 'Probabilité avec un dé ou des numéros', 'On écrit la liste des numéros qui conviennent et on les compte. Puis on divise par le nombre total de numéros.', `Dé à 6 faces, obtenir un nombre pair : 2, 4, 6, donc ${F(3, 6)} = ${F(1, 2)}.`, 'Un multiple de 3 peut être 3 lui-même. 1 n’est pas un nombre premier, mais 2 l’est.');
+  K('proba-contr', 'La probabilité du contraire', 'Une chose arrive ou n’arrive pas : les deux probabilités font 1 (ou 100 %). Donc P(contraire) = 1 − P.', 'S’il y a 0,3 de chance de pluie, il y a 1 − 0,3 = 0,7 de chance qu’il ne pleuve pas.', 'En pourcentage, on fait 100 − P, pas 1 − P.');
+  K('proba-2', 'Deux tirages avec remise', 'On remet la boule : le deuxième tirage est comme le premier. « Rouge puis rouge » : on multiplie les deux probabilités.', `3 rouges sur 5 boules : P(rouge puis rouge) = ${F(3, 5)} × ${F(3, 5)} = ${F(9, 25)}.`, 'On multiplie, on n’additionne pas. Si plusieurs chemins conviennent, on additionne les chemins à la fin.');
+  K('proba-sans', 'Deux tirages sans remise', 'On garde la première boule : au deuxième tirage, il y a une boule de moins en tout, et une de moins de cette couleur.', `3 rouges sur 5 boules : P(rouge puis rouge) = ${F(3, 5)} × ${F(2, 4)} = ${F(6, 20)}.`, 'Si on veut « une de chaque couleur », il y a deux ordres possibles : il faut ajouter les deux.');
+  K('proba-des', 'La somme de deux dés', 'Avec deux dés, il y a 6 × 6 = 36 résultats possibles. On fait un tableau et on compte les cases qui donnent la bonne somme.', `Somme 4 : 1 + 3, 2 + 2, 3 + 1. Cela fait 3 cases sur 36, donc ${F(3, 36)} = ${F(1, 12)}.`, '1 + 3 et 3 + 1 comptent pour deux cases différentes. Toutes les sommes n’ont pas la même chance.');
+  K('proba-bornes', 'Entre 0 et 1', 'Une probabilité est toujours entre 0 et 1 (ou entre 0 % et 100 %). 0 : impossible. 1 : certain.', `0,4, ${F(2, 3)} et 15 % peuvent être des probabilités. 1,3 et −0,2 ne le peuvent pas.`, 'Si tu trouves plus de 1, il y a une erreur : tu as peut-être inversé la fraction.');
+  K('proba-mot', 'Tirer une lettre d’un mot', 'En bas : le nombre de lettres du mot, en comptant les répétitions. En haut : le nombre de fois où la lettre apparaît.', `Dans BANANE, il y a 6 lettres et 2 A : P(A) = ${F(2, 6)} = ${F(1, 3)}.`, 'Une lettre qui apparaît deux fois compte deux fois. Les voyelles sont A, E, I, O, U, Y.');
+  K('proba-inv', 'Retrouver le nombre de boules', 'On écrit : boules voulues ÷ total = probabilité. On cherche le total avec des fractions égales, puis on calcule ce qui manque.', `4 rouges et P(rouge) = ${F(1, 3)} : le total est 4 × 3 = 12, donc 8 autres boules. Pour arriver à ${F(1, 2)} en ajoutant des rouges, il faut autant de rouges que d’autres.`, 'Quand on ajoute des boules, le total change aussi.');
+  K('proba-freq', 'Fréquence et probabilité', 'Fréquence = nombre de fois où c’est arrivé ÷ nombre d’essais. Plus on fait d’essais, plus la fréquence se rapproche de la probabilité.', '30 « pile » sur 50 lancers : 30 ÷ 50 = 0,6 = 60 %. Avec 10 000 lancers, on sera proche de 50 %.', 'Une petite différence est normale : c’est le hasard. Le dé n’est pas truqué pour autant.');
+  K('proba-equi', 'Un jeu équitable', 'Un jeu est équitable si chaque joueur a la même probabilité de gagner. On compte les cas gagnants de chacun et on compare.', 'Avec un dé, Ali gagne avec 1 ou 2, Zoé gagne avec 6 : 2 chances contre 1, ce n’est pas équitable.', 'Avec deux dés, compte les cases du tableau (36), pas les sommes.');
+  K('proba-voc', 'Impossible, possible, certain', 'Impossible : ça ne peut pas arriver (0). Certain : ça arrive toujours (1). Une chance sur deux : autant de cas pour que de cas contre.', 'Avec un dé : obtenir 7 est impossible, obtenir moins de 7 est certain, obtenir un nombre impair c’est une chance sur deux.', 'Peu probable ne veut pas dire impossible.');
+
+  /* ---------- Aires, périmètres, volumes ---------- */
+  K('perimetre', 'Calculer un périmètre', 'Le périmètre, c’est la longueur du tour. On additionne tous les côtés. Carré : 4 × côté. Rectangle : 2 × (longueur + largeur).', 'Carré de périmètre 20 cm : côté = 20 ÷ 4 = 5 cm. Rectangle de 7 cm sur 3 cm : 2 × (7 + 3) = 20 cm.', 'Le périmètre est en cm. L’aire, c’est la surface à l’intérieur, en cm².');
+  K('perim-inv', 'Retrouver un côté avec le périmètre', 'Carré : on divise le périmètre par 4. Rectangle : la moitié du périmètre fait une longueur et une largeur, donc on enlève la longueur à cette moitié.', 'Rectangle de périmètre 30 m et de longueur 9 m : 30 ÷ 2 = 15, puis 15 − 9 = 6 m de largeur.', 'Il y a deux longueurs et deux largeurs dans le tour.');
+  K('aire-rect', 'Aire d’un rectangle ou d’un carré', 'Rectangle : longueur × largeur. Carré : côté × côté.', 'Rectangle de 8 cm sur 5 cm : 8 × 5 = 40 cm².', 'On multiplie. Si on additionne les côtés, on trouve le tour, pas la surface.');
+  K('aire-tri', 'Aire d’un triangle', 'Aire = base × hauteur ÷ 2, car un triangle est la moitié d’un rectangle. Pour retrouver la hauteur : aire × 2 ÷ base.', 'Base 10 cm, hauteur 6 cm : 10 × 6 ÷ 2 = 30 cm².', 'N’oublie pas le ÷ 2. La hauteur fait un angle droit avec la base.');
+  K('aire-para', 'Aire d’un parallélogramme', 'Aire = base × hauteur. Pour retrouver la hauteur : aire ÷ base.', 'Base 9 cm, hauteur 4 cm : 9 × 4 = 36 cm².', 'Ici, pas de ÷ 2 : c’est seulement pour le triangle.');
+  K('aire-disque', 'Aire d’un disque', 'Aire = π × rayon × rayon.', 'Rayon 3 cm : π × 3 × 3 = 9π cm², soit environ 28,3 cm².', 'r², c’est r × r, pas 2 × r. Et si on donne le diamètre, divise-le d’abord par 2.');
+  K('cercle', 'Longueur d’un cercle', 'Longueur du tour = 2 × π × rayon, ou π × diamètre (c’est pareil).', 'Rayon 5 cm : 2 × π × 5 = 10π, soit environ 31,4 cm.', 'π × r² donne la surface du disque, pas le tour. Vérifie si on te donne le rayon ou le diamètre.');
+  K('aire-inv', 'Retrouver une longueur avec l’aire', 'On écrit la formule avec ce qu’on connaît, puis on fait le calcul à l’envers. Carré : on cherche le nombre qui, multiplié par lui-même, donne l’aire. Disque : on divise d’abord par π.', 'Carré de 49 cm² : 7 × 7 = 49, donc 7 cm. Rectangle de 24 cm² et de longueur 6 cm : largeur 24 ÷ 6 = 4 cm.', 'Pour un carré, on ne divise pas l’aire par 2 ni par 4. Et relis : demande-t-on un côté, un rayon, une aire ou un périmètre ?');
+  K('aire-comp', 'Une figure en plusieurs morceaux', 'On découpe la figure en formes connues. On calcule l’aire de chaque morceau, puis on additionne (ou on enlève s’il y a un trou).', 'Rectangle 6 × 4 et demi-disque de diamètre 4 : 24 + π × 2² ÷ 2 ≈ 24 + 6,3 = 30,3 cm².', 'Un demi-disque : on divise l’aire du disque par 2. Et le rayon est la moitié du diamètre.');
+  K('vol-pave', 'Volume d’un pavé ou d’un cube', 'Pavé : longueur × largeur × hauteur. Cube : côté × côté × côté.', 'Pavé de 5 cm × 4 cm × 2 cm : 40 cm³. Cube de côté 3 cm : 3 × 3 × 3 = 27 cm³.', 'Pour un cube, on ne fait pas côté × 3. Pour retrouver le côté, cherche le nombre qui, multiplié 3 fois par lui-même, donne le volume.');
+  K('vol-prisme', 'Volume d’un prisme droit', 'Volume = aire de la base × hauteur. On calcule d’abord l’aire de la base.', 'Base : triangle rectangle de 3 cm et 4 cm, donc aire 3 × 4 ÷ 2 = 6 cm². Hauteur 10 cm : 60 cm³.', 'Si la base est un triangle, n’oublie pas son ÷ 2. Mais on ne divise pas par 3 : ça, c’est pour la pyramide.');
+  K('vol-cyl', 'Volume d’un cylindre', 'Volume = π × rayon × rayon × hauteur. C’est l’aire du disque du bas, multipliée par la hauteur.', 'Rayon 2 cm, hauteur 10 cm : π × 2 × 2 × 10 = 40π, soit environ 126 cm³.', 'On utilise le rayon : si on donne le diamètre, divise-le par 2. Pour une contenance, 1 000 cm³ = 1 L.');
+  K('vol-pyr', 'Volume d’une pyramide ou d’un cône', 'Volume = aire de la base × hauteur ÷ 3. Pour un cône, la base est un disque : π × r × r.', 'Pyramide à base carrée de côté 6 cm, hauteur 5 cm : 6 × 6 × 5 ÷ 3 = 60 cm³.', 'N’oublie pas le ÷ 3 : une pyramide est 3 fois plus petite que le pavé qui a la même base et la même hauteur.');
+  K('boule', 'Volume d’une boule', `Volume = ${F(4, 3)} × π × rayon × rayon × rayon.`, `Rayon 3 cm : ${F(4, 3)} × π × 27 = 36π, soit environ 113 cm³.`, 'r³, c’est r × r × r, pas 3 × r. Si on donne le diamètre, divise-le d’abord par 2.');
+  K('sphere', 'Aire d’une sphère', 'Aire = 4 × π × rayon × rayon. C’est la surface de la « peau » du ballon.', 'Rayon 5 cm : 4 × π × 25 = 100π, soit environ 314 cm².', 'Ne confonds pas avec le volume, qui dit ce qu’il y a dedans (en cm³).');
+  K('agrandir', 'Agrandir ou réduire', 'Si les longueurs sont multipliées par k, les aires sont multipliées par k × k, et les volumes par k × k × k.', 'Longueurs × 2 : aires × 4 et volumes × 8.', 'Un volume n’est pas seulement multiplié par k. Repère si on parle d’une longueur, d’une aire ou d’un volume.');
+
+  /* ---------- Conversions, vitesses ---------- */
+  K('conv', 'Changer d’unité', 'Vers une unité plus petite, le nombre grandit (×). Vers une unité plus grande, il diminue (÷). Kilo veut dire 1 000, centi un centième, milli un millième.', '2,5 m = 250 cm ; 800 g = 0,8 kg ; 1 L = 100 cL = 1 000 mL.', 'Imagine : il faut beaucoup de petits centimètres pour faire quelques mètres.');
+  K('conv-aire', 'Changer d’unité d’aire', 'Pour les aires, on saute deux rangs par unité : on multiplie ou on divise par 100 à chaque fois.', '1 m² = 100 dm² = 10 000 cm². 3 cm² = 300 mm². 1 ha = 10 000 m² et 1 km² = 100 ha.', '1 m = 100 cm, mais 1 m² n’est pas 100 cm² : c’est un carré de 100 cm sur 100 cm.');
+  K('conv-vol', 'Volumes et litres', '1 dm³ = 1 L. 1 cm³ = 1 mL. 1 m³ = 1 000 L. Entre deux unités de volume qui se suivent, on multiplie ou on divise par 1 000.', '2 500 cm³ = 2,5 L. 3 m³ = 3 000 L. 5 cL = 50 cm³.', 'Pour les volumes, c’est 1 000 à chaque rang, pas 10 ni 100.');
+  K('durees', 'Heures et minutes', '1 heure = 60 minutes. D’heures vers minutes : × 60. De minutes vers heures : ÷ 60.', '1,5 h = 1,5 × 60 = 90 min. 45 min = 45 ÷ 60 = 0,75 h. Donc 2 h 45 min = 2,75 h.', '1,5 h n’est pas 1 h 50 min : c’est 1 heure et demie, donc 1 h 30 min.');
+  K('horaires', 'Calculer une durée', 'On avance par étapes : jusqu’à l’heure pile, puis les heures entières, puis les minutes qui restent.', 'De 9 h 45 à 11 h 20 : 15 min jusqu’à 10 h, 1 h jusqu’à 11 h, puis 20 min. Total : 1 h 35 min = 95 min.', 'Une heure fait 60 minutes : on ne pose pas la soustraction comme avec des nombres ordinaires.');
+  K('duree-add', 'Additionner des durées', 'On additionne les heures ensemble et les minutes ensemble. Si on dépasse 60 minutes, on en fait une heure de plus.', '1 h 50 min + 2 h 30 min = 3 h 80 min = 4 h 20 min.', '80 min, ce n’est pas 0,80 h : c’est 1 h 20 min.');
+  K('vitesse', 'Vitesse, distance, durée', 'Vitesse = distance ÷ durée. Distance = vitesse × durée. Durée = distance ÷ vitesse.', '150 km en 2 h : 150 ÷ 2 = 75 km/h. À 60 km/h pendant 30 min : 60 × 0,5 = 30 km.', 'Pour des km/h, la durée doit être en heures : 30 min, c’est 0,5 h et pas 0,30 h.');
+  K('ms', 'Passer de km/h à m/s', 'On divise par 3,6. Dans l’autre sens, on multiplie par 3,6.', '72 km/h = 72 ÷ 3,6 = 20 m/s.', 'En une seconde, on va moins loin qu’en une heure : le nombre en m/s est plus petit.');
+  K('echelle', 'L’échelle d’une carte', 'À l’échelle 1/50 000, 1 cm sur la carte vaut 50 000 cm en vrai. Carte vers réel : on multiplie. Réel vers carte : on divise. Et 1 km = 100 000 cm.', '4 cm à l’échelle 1/50 000 : 4 × 50 000 = 200 000 cm = 2 km.', 'N’oublie pas de passer des cm aux km à la fin.');
+  K('contenance', 'La contenance d’un pavé', 'On calcule le volume : longueur × largeur × hauteur. Puis on passe en litres : 1 000 cm³ = 1 L et 1 m³ = 1 000 L.', '50 cm × 20 cm × 30 cm = 30 000 cm³ = 30 L.', 'En cm³, on divise par 1 000 pour avoir des litres. En m³, on multiplie par 1 000.');
+  K('debit', 'Le débit', 'Le débit dit combien de litres coulent en 1 minute (ou 1 seconde). Durée = quantité ÷ débit.', '12 L par minute pour 180 L : 180 ÷ 12 = 15 minutes.', 'Si le débit est « par seconde », tu trouves des secondes : divise par 60 pour avoir des minutes.');
+  K('masse-vol', 'La masse volumique', 'Elle dit combien pèse 1 cm³. Masse = masse volumique × volume. Volume = masse ÷ masse volumique.', '8 g/cm³ et 10 cm³ : 8 × 10 = 80 g. Un objet de 40 g : 40 ÷ 8 = 5 cm³.', 'Regarde l’unité : g/cm³ veut dire « des grammes pour 1 cm³ ».');
+  K('energie', 'L’énergie électrique', 'Énergie = puissance × durée. Pour des kWh : la puissance en kW (on divise les W par 1 000) et la durée en heures. Coût = énergie × prix du kWh.', '2 000 W pendant 3 h : 2 kW × 3 h = 6 kWh. À 0,20 € le kWh : 1,20 €.', '90 min, c’est 1,5 h. Et pense à passer les watts en kilowatts.');
+  K('vmoy', 'Vitesse moyenne d’un aller-retour', 'Vitesse moyenne = distance totale ÷ durée totale. On calcule d’abord la durée de chaque trajet.', '60 km à 60 km/h (1 h), puis 60 km à 30 km/h (2 h) : 120 km en 3 h, soit 40 km/h.', 'On ne fait pas la moyenne des deux vitesses : on passe plus de temps à rouler lentement.');
+
+  /* ---------- Pythagore ---------- */
+  K('hypotenuse', 'Reconnaître l’hypoténuse', 'L’hypoténuse est le côté en face de l’angle droit. C’est toujours le plus long. L’égalité de Pythagore : hypoténuse² = somme des carrés des deux autres côtés.', 'Triangle ABC rectangle en B : l’hypoténuse est [AC], et AC² = AB² + BC².', 'L’hypoténuse ne contient pas la lettre de l’angle droit.');
+  K('pythagore', 'Le théorème de Pythagore', 'Dans un triangle rectangle : hypoténuse² = côté² + côté². Pour l’hypoténuse, on additionne les carrés. Pour un petit côté, on soustrait. À la fin, on prend la racine carrée.', 'Côtés 5 et 12 : 5² + 12² = 25 + 144 = 169, et √169 = 13. Hypoténuse 13 et un côté 5 : 169 − 25 = 144, et √144 = 12.', 'On ajoute les carrés, pas les longueurs. Et n’oublie pas la touche √ à la fin.');
+  K('pyth-rec', 'Ce triangle est-il rectangle ?', 'On calcule séparément le carré du plus grand côté, puis la somme des carrés des deux autres. Si c’est égal, le triangle est rectangle. Sinon, il ne l’est pas.', '5, 12 et 13 : 13² = 169 et 5² + 12² = 169, donc rectangle. L’angle droit est en face du plus grand côté.', 'Le dessin ne suffit pas : il faut le calcul. Commence par repérer le plus grand côté.');
+  K('pyth-diag', 'La diagonale', 'La diagonale coupe un carré ou un rectangle en deux triangles rectangles. Elle en est l’hypoténuse : on utilise Pythagore.', 'Carré de côté 4 : 4² + 4² = 32, donc la diagonale mesure √32 = 4√2, environ 5,7.', 'La diagonale est plus longue qu’un côté, mais plus courte que deux côtés mis bout à bout.');
+  K('pyth-chemin', 'Le raccourci en diagonale', 'On calcule trois choses : le chemin par les côtés (on additionne), la diagonale (avec Pythagore), puis la différence entre les deux.', 'Côtés de 30 m et 40 m : chemin 70 m, diagonale √(900 + 1 600) = 50 m. On gagne 20 m.', 'Ne t’arrête pas à la diagonale si on demande la distance gagnée.');
+  K('pyth-iso', 'La hauteur d’un triangle isocèle', 'La hauteur coupe la base en deux parties égales. On obtient un triangle rectangle : hauteur² = côté² − (moitié de la base)².', 'Côtés 10 et base 12 : la moitié fait 6, et 10² − 6² = 64, donc la hauteur est 8.', 'Prends bien la moitié de la base, pas toute la base. Le côté du triangle n’est pas la hauteur.');
+  K('pyth-repere', 'La distance entre deux points', 'On compte le déplacement horizontal et le déplacement vertical. La distance est l’hypoténuse : distance² = horizontal² + vertical².', 'A(1 ; 2) et B(7 ; 10) : 6 et 8, donc √(36 + 64) = √100 = 10.', 'On n’additionne pas les deux déplacements. Attention aux signes : de −2 à 3, il y a 5.');
+  K('pyth-pave', 'La diagonale d’un pavé droit', 'On utilise Pythagore deux fois : d’abord pour la diagonale de la face du bas, puis avec la hauteur.', 'Pavé 3 × 4 × 12 : diagonale du bas √(9 + 16) = 5, puis √(25 + 144) = 13.', 'Lis bien quel segment on demande : la diagonale de la face ou celle qui traverse le pavé.');
+  K('pyth-perim', 'Périmètre et aire d’un triangle rectangle', 'On trouve d’abord le côté manquant avec Pythagore. Périmètre : on additionne les 3 côtés. Aire : on multiplie les deux côtés de l’angle droit, puis on divise par 2.', 'Côtés 6, 8 et 10 : périmètre 24, aire 6 × 8 ÷ 2 = 24.', 'Pour l’aire, on n’utilise jamais l’hypoténuse.');
+  K('cone-gen', 'Le triangle caché dans le cône', 'Le rayon, la hauteur et la génératrice (le côté en pente) forment un triangle rectangle. La génératrice est l’hypoténuse : génératrice² = rayon² + hauteur².', 'Rayon 3 et hauteur 4 : √(9 + 16) = 5. Rayon 3 et génératrice 5 : hauteur √(25 − 9) = 4.', 'La génératrice n’est pas la hauteur. Le volume se calcule avec la hauteur, et on divise par 3.');
+
+  /* ---------- Thalès ---------- */
+  K('thales', 'Le théorème de Thalès', `Deux droites parallèles fabriquent un petit et un grand triangle qui ont la même forme. Donc petit côté ÷ grand côté donne toujours le même nombre : ${F('AM', 'AB')} = ${F('AN', 'AC')} = ${F('MN', 'BC')}.`, 'AM = 2, AB = 6 et BC = 9 : 2 ÷ 6 = MN ÷ 9, donc MN = 2 × 9 ÷ 6 = 3.', 'Mets toujours le petit triangle en haut et le grand en bas. On multiplie, on n’ajoute pas.');
+  K('thales-seg', 'Thalès : trouver un morceau', 'On calcule d’abord le côté entier avec Thalès. Ensuite, on soustrait pour trouver le morceau demandé.', 'AM = 3, AB = 9 et AN = 4 : AC = 4 × 9 ÷ 3 = 12, donc NC = 12 − 4 = 8.', 'NC n’est pas AC : lis bien quelles lettres on te demande.');
+  K('thales-pap', 'Thalès : la figure en papillon', 'Les deux triangles se touchent par la pointe. On compare les côtés qui se correspondent : un triangle en haut, l’autre en bas, toujours dans le même ordre.', `Triangles ABC et ADE, droites (BC) et (DE) parallèles : ${F('AD', 'AB')} = ${F('AE', 'AC')} = ${F('DE', 'BC')}.`, 'Les côtés parallèles vont ensemble. Ne change pas d’ordre d’une fraction à l’autre.');
+  K('thales-rec', 'Les droites sont-elles parallèles ?', 'On calcule les deux rapports séparément. S’ils sont égaux et que les points sont dans le même ordre, les droites sont parallèles. Sinon, elles ne le sont pas.', `${F(3, 9)} et ${F(4, 12)} valent tous les deux ${F(1, 3)} : parallèles. Avec ${F(3, 9)} et ${F(5, 12)} : non.`, 'N’arrondis pas trop vite : 0,33 et 0,34 ne sont pas égaux. Compare plutôt les fractions.');
+  K('ombre', 'La hauteur grâce à l’ombre', 'Au même moment, tous les objets ont le même rapport hauteur ÷ ombre. C’est de la proportionnalité.', 'Un bâton de 2 m a une ombre de 3 m. Une tour a une ombre de 30 m : hauteur = 2 × 30 ÷ 3 = 20 m.', 'On ne fait pas une soustraction. Garde le même ordre pour les deux objets.');
+  K('reduction', 'Le coefficient de réduction', 'Coefficient = longueur du petit triangle ÷ longueur du grand. Les longueurs et le périmètre sont multipliés par k, les aires par k × k.', `Côtés 4 et 10 : k = 4 ÷ 10 = ${F(2, 5)}. Un périmètre de 50 devient 20, une aire de 50 devient 50 × ${F(4, 25)} = 8.`, 'Une réduction donne un nombre plus petit que 1. Pour une aire, on multiplie deux fois par k.');
+
+  /* ---------- Trigonométrie ---------- */
+  K('cst', 'Cosinus, sinus ou tangente ?', 'Place-toi sur l’angle. Le côté en face est « opposé ». Celui qui touche l’angle est « adjacent ». Le plus long est l’hypoténuse. Mot magique : CAH SOH TOA.', 'CAH : Cos = Adjacent ÷ Hypoténuse. SOH : Sin = Opposé ÷ Hypoténuse. TOA : Tan = Opposé ÷ Adjacent.', 'Opposé et adjacent changent si on change d’angle. Écris O, A, H sur la figure.');
+  K('trig-cote', 'Calculer un côté avec un angle', 'On repère le côté connu et le côté cherché, puis on choisit cos, sin ou tan. Côté cherché en haut de la fraction : on multiplie. En bas : on divise.', 'Hypoténuse 10 et angle 30° : côté opposé = 10 × sin(30°) = 5. Côté opposé 5 et angle 30° : hypoténuse = 5 ÷ sin(30°) = 10.', 'L’hypoténuse doit être le plus grand côté : vérifie ton résultat. La calculatrice doit être en degrés.');
+  K('trig-angle', 'Calculer un angle', 'On connaît deux côtés. On choisit cos, sin ou tan, on calcule la fraction, puis on utilise la touche cos⁻¹, sin⁻¹ ou tan⁻¹ (Arccos, Arcsin, Arctan).', 'Opposé 3 et adjacent 4 : tan = 3 ÷ 4 = 0,75, et tan⁻¹(0,75) ≈ 37°.', 'tan sert à partir d’un angle. tan⁻¹ sert à retrouver l’angle. Arrondis seulement à la fin.');
+  K('trig-hauteur', 'Trouver une hauteur avec un angle', 'On dessine le triangle rectangle. La distance au sol est le côté adjacent et la hauteur est le côté opposé : hauteur = distance × tan(angle).', 'À 20 m d’un arbre, angle de 45° : 20 × tan(45°) = 20 m. Avec des yeux à 1,60 m du sol : 21,60 m.', 'Si on vise avec les yeux, il faut ajouter la hauteur des yeux à la fin.');
+  K('trig-pente', 'Pente, rampe ou câble', 'La longueur en pente est l’hypoténuse. La montée est le côté opposé. La distance au sol est le côté adjacent. Montée et pente : sinus. Montée et sol : tangente.', 'Une rampe de 10 m monte de 1 m : sin = 1 ÷ 10, donc l’angle fait environ 6°.', 'Demande-toi si la longueur donnée est en pente ou à plat.');
+  K('trig-prop', 'Ce qu’il faut savoir en trigonométrie', 'Le cosinus et le sinus d’un angle aigu sont entre 0 et 1. La tangente peut dépasser 1. Les deux angles aigus d’un triangle rectangle font 90° ensemble.', 'tan(45°) = 1 et tan(60°) ≈ 1,73. Et cos(45°) = sin(45°) ≈ 0,71.', 'Le cosinus et le sinus sont plus petits que 1, car l’hypoténuse est le plus long côté.');
+  K('trig-calc', 'La calculatrice en trigonométrie', 'On vérifie qu’elle est en degrés. Angle connu : touche cos, sin ou tan. Angle cherché : touche cos⁻¹, sin⁻¹ ou tan⁻¹.', 'sin(30°) = 0,5 et sin⁻¹(0,5) = 30°.', 'Si sin(30) n’affiche pas 0,5, ta calculatrice n’est pas en degrés.');
+  K('trig-iso', 'L’angle d’un triangle isocèle', 'La hauteur coupe la base en deux et forme un triangle rectangle. On utilise la moitié de la base : cos(angle) = moitié de la base ÷ côté.', 'Côtés 10 et base 12 : cos = 6 ÷ 10 = 0,6, donc l’angle fait environ 53°.', 'N’utilise pas toute la base : seulement la moitié.');
+
+  /* ---------- Angles ---------- */
+  K('ang-180', 'Les angles d’un triangle', 'Les trois angles d’un triangle font toujours 180° ensemble. On additionne ceux qu’on connaît, puis on enlève à 180.', '50° et 60° : 180 − (50 + 60) = 70°.', 'Dans un triangle rectangle, l’angle droit compte pour 90° : il reste 90° pour les deux autres.');
+  K('ang-iso', 'Les angles d’un triangle isocèle', 'Les deux angles de la base sont égaux. L’angle du sommet est entre les deux côtés égaux. Les trois ensemble font 180°.', 'Base 50° : sommet = 180 − 2 × 50 = 80°. Sommet 40° : base = (180 − 40) ÷ 2 = 70°.', 'Repère bien si l’angle donné est au sommet ou à la base.');
+  K('ineg-tri', 'Peut-on construire le triangle ?', 'On prend le plus grand côté et on le compare à la somme des deux autres. S’il est plus petit que la somme, on peut. Sinon, les côtés ne se rejoignent pas.', '3, 4 et 6 : 3 + 4 = 7, et 6 &lt; 7, donc oui. 3, 4 et 9 : non.', 'Si le grand côté est égal à la somme, les points sont alignés : ce n’est pas un vrai triangle.');
+  K('ang-par', 'Angles et droites parallèles', 'Si les droites sont parallèles, les angles alternes-internes sont égaux, et les angles correspondants aussi. Et si ces angles sont égaux, les droites sont parallèles.', 'Droites parallèles et un angle alterne-interne de 70° : l’autre mesure aussi 70°.', 'Ce n’est vrai que si les droites sont parallèles. Deux angles côte à côte sur une droite font 180° ensemble, ils ne sont pas forcément égaux.');
+  K('ang-supp', 'Supplémentaires et complémentaires', 'Deux angles supplémentaires font 180° ensemble. Deux angles complémentaires font 90° ensemble.', 'Supplémentaire de 110° : 180 − 110 = 70°. Complémentaire de 30° : 60°.', 'Supplémentaire : 180, comme une ligne droite. Complémentaire : 90, comme un coin.');
+  K('polygone', 'Les angles d’un polygone régulier', 'Un tour complet fait 360°. Angle au centre = 360 ÷ nombre de côtés. Angle à l’intérieur de la figure = 180 − angle au centre.', '5 côtés : 360 ÷ 5 = 72° au centre, et 180 − 72 = 108° à l’intérieur.', 'Lis bien la question : angle au centre ou angle intérieur ?');
+  K('ang-para', 'Les angles d’un parallélogramme', 'Les angles en face l’un de l’autre sont égaux. Deux angles qui se suivent font 180° ensemble. Les quatre font 360°.', 'Si Â = 70°, alors Ĉ = 70°, B̂ = 110° et D̂ = 110°.', 'Les quatre angles ne sont pas tous égaux, sauf dans un rectangle.');
+  K('ang-quad', 'Les angles d’un quadrilatère', 'Les quatre angles font 360° ensemble. On additionne les trois connus, puis on enlève à 360.', '80°, 100° et 90° : 360 − 270 = 90°.', '180°, c’est pour un triangle. Un quadrilatère, c’est deux triangles : 360°.');
+  K('ang-nature', 'Le nom des angles', 'Aigu : entre 0° et 90°. Droit : 90°. Obtus : entre 90° et 180°. Plat : 180°.', '35° est aigu, 90° est droit, 120° est obtus.', 'Aigu, c’est pointu, donc petit. Obtus, c’est grand ouvert.');
+  K('ang-adj', 'Deux angles côte à côte', 'Ensemble, ils forment le grand angle. On enlève l’angle connu au grand angle : 90° pour un angle droit, 180° pour un angle plat.', 'Angle droit, un des angles fait 25° : l’autre fait 90 − 25 = 65°.', 'Les deux morceaux ne sont pas forcément pareils.');
+  K('bissectrice', 'La bissectrice', 'La bissectrice coupe un angle en deux angles égaux. Petit angle = grand angle ÷ 2. Grand angle = petit angle × 2.', 'Un angle de 80° est coupé en deux angles de 40°.', 'Regarde quel angle on te donne : le grand ou la moitié.');
+
+  /* ---------- Programmes en blocs ---------- */
+  K('algo-var', 'Suivre les variables d’un programme', 'Une variable est une boîte avec un nom et un nombre dedans. On lit les blocs de haut en bas et on note le nouveau nombre à chaque changement.', '« mettre a à 3 », « mettre a à a × 2 » : a vaut 3, puis 6. L’ancien 3 est effacé.', '« Mettre à » remplace le nombre. « Ajouter » l’augmente. Regarde bien quelle variable est affichée à la fin.');
+  K('algo-boucle', 'La boucle « répéter »', 'Tout ce qui est dans la boucle est fait autant de fois qu’il est écrit. On fait un tableau : une ligne par tour.', '« S à 0, répéter 3 fois : ajouter 5 à S » : S vaut 5, puis 10, puis 15.', 'Les blocs en dehors de la boucle ne sont faits qu’une fois. Compte bien le dernier tour.');
+  K('algo-dist', 'La distance parcourue', 'On calcule la distance faite en un tour de boucle, puis on multiplie par le nombre de tours. Le bloc « tourner » ne fait pas avancer.', 'Répéter 4 fois « avancer de 50 » : 4 × 50 = 200 pas.', 'S’il y a deux blocs « avancer » dans la boucle, additionne-les d’abord.');
+  K('algo-poly', 'Dessiner un polygone régulier', 'On répète autant de fois qu’il y a de côtés. Le lutin fait un tour complet : il tourne de 360 ÷ nombre de côtés.', 'Triangle équilatéral : répéter 3 fois, tourner de 360 ÷ 3 = 120°.', 'L’angle dont le lutin tourne n’est pas l’angle à l’intérieur de la figure.');
+  K('algo-si', 'Le bloc « si … alors … sinon »', 'On teste la condition. Si elle est vraie, on fait les blocs du « alors ». Si elle est fausse, on fait ceux du « sinon ». Jamais les deux.', '« Si 8 &gt; 10 » : c’est faux, donc on va au « sinon ».', '&gt; veut dire « plus grand que » : 10 &gt; 10 est faux.');
+  K('algo-xy', 'Se déplacer avec x et y', 'x, c’est à droite (+) ou à gauche (−). y, c’est en haut (+) ou en bas (−). On ajoute le changement autant de fois que la boucle le répète.', 'Départ x = 10, répéter 4 fois « ajouter 5 à x » : 10 + 4 × 5 = 30.', 'N’oublie pas le point de départ, et vérifie si on demande x ou y.');
+  K('algo-jusqua', 'La boucle « répéter jusqu’à »', 'On teste la condition avant chaque tour. Tant qu’elle est fausse, on recommence. Dès qu’elle est vraie, on s’arrête.', 'S = 0, répéter jusqu’à S &gt; 10 : ajouter 4. S vaut 4, 8, 12. On s’arrête après 3 tours.', 'S = 10 ne suffit pas pour S &gt; 10 : il faut dépasser. Note S à chaque tour.');
+  K('algo-inv', 'Remonter un programme', 'On part du résultat et on fait le chemin à l’envers : la dernière opération d’abord, avec l’opération contraire.', '« × 3, puis + 4 » donne 19 : 19 − 4 = 15, puis 15 ÷ 3 = 5.', 'Commence par la fin. Si tu fais d’abord ÷ 3, le résultat est faux.');
+  K('algo-reste', 'Le reste dans un programme', 'Le bloc « reste de a par b » donne ce qui reste quand on divise. Si le reste est 0, c’est que a est un multiple de b.', 'Reste de 20 par 3 : 3 × 6 = 18, il reste 2.', 'Le reste n’est pas le résultat de la division.');
+  K('algo-imbr', 'Une boucle dans une boucle', 'À chaque tour de la grande boucle, on refait toute la petite boucle. On multiplie donc les nombres de tours.', 'Répéter 3 fois [répéter 5 fois « Bip »] : 3 × 5 = 15 « Bip ».', 'On multiplie, on n’additionne pas.');
+  K('algo-expr', 'Du programme à l’expression', 'On part de x et on écrit chaque étape. Si on multiplie tout le résultat, on met des parenthèses.', 'y = x + 2, puis z = y × 3 : z = 3(x + 2) = 3x + 6.', 'Sans parenthèses, seul le dernier nombre serait multiplié.');
+
+  /* ---------- Transformations et repérage ---------- */
+  K('sym', 'Symétries dans un repère', 'Axe des abscisses (horizontal) : on change le signe de y. Axe des ordonnées (vertical) : on change le signe de x. Centre O (l’origine) : on change les deux signes.', 'A(3 ; 2) devient (3 ; −2), (−3 ; 2) ou (−3 ; −2).', 'L’axe horizontal garde x, car le point descend ou monte tout droit.');
+  K('sym-centre', 'La symétrie centrale', 'C’est un demi-tour autour d’un point. Le centre est le milieu entre le point et son image. Les longueurs, les angles et les aires ne changent pas.', 'A(1 ; 2) et centre I(4 ; 3) : de A à I, on avance de 3 et de 1. On recommence depuis I : A′(7 ; 4).', 'Le centre n’est pas l’image : il est juste au milieu.');
+  K('translation', 'La translation', 'La figure glisse, sans tourner. Tous les points font le même déplacement. On le calcule entre A et B, puis on le refait depuis l’autre point.', 'De A(1 ; 2) à B(4 ; 7) : + 3 et + 5. Donc C(0 ; 1) va en (3 ; 6).', 'Si on cherche le point de départ, on fait le déplacement à l’envers.');
+  K('homothetie', 'L’homothétie', 'Elle agrandit ou réduit une figure. Les longueurs sont multipliées par le rapport, sans son signe. Les aires sont multipliées par le rapport au carré.', 'Rapport 3 : 2 cm devient 6 cm, et 5 cm² devient 5 × 9 = 45 cm². Rapport −2 : 4 cm devient 8 cm.', 'Un rapport négatif met la figure de l’autre côté du centre, mais une longueur n’est jamais négative.');
+  K('homoth-k', 'Trouver le rapport d’une homothétie', 'Rapport = longueur de l’image ÷ longueur de départ. Si on connaît les aires : image ÷ départ donne k², donc on prend la racine carrée.', '4 cm devient 10 cm : k = 10 ÷ 4 = 2,5. Aire de 5 à 45 cm² : 45 ÷ 5 = 9, donc k = 3.', 'L’image (avec les ′) va en haut. Plus grand que 1 : agrandissement. Plus petit : réduction.');
+  K('homoth-rep', 'Homothétie de centre O dans un repère', 'On multiplie les deux coordonnées du point par le rapport.', 'A(2 ; −1) et rapport 4 : A′(8 ; −4). Rapport −2 : A′(−4 ; 2).', 'On multiplie, on n’ajoute pas. Et on le fait pour x et pour y.');
+  K('milieu', 'Le milieu d’un segment', 'On fait la moyenne : on additionne les deux x et on divise par 2. Pareil pour les deux y.', 'A(2 ; 1) et B(6 ; 9) : x = (2 + 6) ÷ 2 = 4 et y = (1 + 9) ÷ 2 = 5.', 'On additionne, on ne soustrait pas. N’oublie pas le ÷ 2. L’abscisse est x, l’ordonnée est y.');
+  K('transfos', 'Reconnaître les transformations', 'Symétrie axiale : plier. Symétrie centrale : demi-tour. Translation : glisser. Rotation : tourner. Homothétie : agrandir ou réduire.', 'Un demi-tour (180°), c’est une symétrie centrale. Une homothétie de rapport 2 double les longueurs et multiplie les aires par 4.', 'Seule l’homothétie peut changer les longueurs et les aires. Toutes gardent la mesure des angles.');
+  K('rotation', 'Tourner autour de l’origine', 'Un quart de tour dans le sens inverse des aiguilles d’une montre : (x ; y) devient (−y ; x). Dans le sens des aiguilles : (y ; −x). Un demi-tour : (−x ; −y).', 'A(5 ; 2), quart de tour dans le sens inverse : (−2 ; 5). Demi-tour : (−5 ; −2).', 'Fais un petit dessin pour vérifier de quel côté le point arrive.');
+  K('repere-pave', 'Se repérer dans un pavé droit', 'Il y a trois nombres : on avance le long du premier axe, puis du deuxième, puis on monte. Si on n’avance pas dans une direction, on écrit 0.', 'Pavé 5 × 3 × 2, avec A comme origine : A(0 ; 0 ; 0), C(5 ; 3 ; 0) et G(5 ; 3 ; 2).', 'Respecte l’ordre des axes de l’énoncé. En bas, le dernier nombre est 0.');
+  K('axes-sym', 'Les axes de symétrie', 'Un axe de symétrie est une ligne de pliage : les deux moitiés tombent l’une sur l’autre.', 'Rectangle : 2 axes. Triangle équilatéral : 3 axes. Pentagone régulier : 5 axes.', 'Les diagonales d’un rectangle ne sont pas des axes : plie une feuille pour vérifier !');
+
+  /* ---------- Méthode (réponses presque justes, problèmes) ---------- */
+  K('unites', 'Choisir la bonne unité', 'Une longueur est en cm, m, km. Une aire est en cm², m². Un volume est en cm³, m³ ou L. Une vitesse est en km/h ou m/s.', 'Le tour d’un jardin : 30 m. La surface du jardin : 50 m². Un aquarium : 60 L.', 'Un nombre sans unité ne veut rien dire : 5 quoi ? Au brevet, l’unité compte dans la note.');
+  K('exacte', 'Valeur exacte ou valeur approchée', 'La valeur exacte garde π ou √. La valeur approchée est le nombre à virgule de la calculatrice.', '6π cm est exact. 18,8 cm est approché.', 'Si l’énoncé dit « valeur exacte », n’utilise pas la touche = : laisse π ou √ dans ta réponse.');
+  K('saisie', 'Écrire sa réponse dans l’appli', 'Écris seulement le résultat, sans phrase. Chaque parenthèse ouverte doit être fermée.', 'Une fraction : 3/4. Une puissance : 10^5. Deux solutions : x = 2 ou x = −3.', 'Ce n’est pas forcément une erreur de maths : l’appli n’a pas réussi à lire ta réponse.');
+  K('poser', 'Montrer son calcul', 'Dans la case « calcul posé », on écrit l’opération avec les nombres de l’énoncé, pas seulement le résultat.', 'Écris 12 × 3 + 5, et pas 41.', 'Au brevet, le calcul écrit rapporte des points même si le résultat est faux.');
+  K('tache', 'Réussir une tâche ouverte', 'Demande-toi d’abord ce qu’on cherche. Puis trouve ce qu’il te faut pour le calculer. Avance une étape après l’autre, et écris chaque calcul.', 'Pour le prix d’une peinture : surface des murs, puis litres, puis nombre de pots, puis prix.', 'Pour acheter assez de pots ou réserver assez de cars, on arrondit au-dessus. Pour compter des pots bien remplis, on arrondit en dessous. Et certaines informations ne servent pas.');
+
+  /* ---------- Rappel de chaque modèle de question ----------
+     'carte' ; ou { 1: 'carte', 3: 'carte' } selon le niveau (on garde la
+     dernière carte connue) ; ou [[/mot de l'énoncé/, 'carte'], …, 'sinon']. */
+  const RAPPELS = {
+    'dc-pos': 'rangs', 'dc-10': 'x10', 'dc-cmp': 'cmp-dec', 'dc-op': { 1: 'op-dec', 3: 'mul-dec' }, 'dc-frac': 'frac-dec', 'dc-arr': 'arrondir', 'dc-grad': 'graduation', 'dc-encadr': 'encadrer', 'dc-ordre': 'cmp-dec', 'dc-monnaie': 'monnaie', 'dc-moitie': 'double', 'dc-lettres': 'rangs',
+    'rel-add': 'rel-add', 'rel-mul': 'rel-mul', 'prio': 'priorites', 'rel-cmp': 'rel-cmp', 'rel-signe': 'rel-signe', 'rel-ctx': 'rel-ctx', 'rel-chain': 'rel-signe', 'c6-arr': 'arrondir', 'c5-dist': 'rel-dist', 'c6-ordre': 'ordre-grandeur', 'c5-temp': 'rel-ctx', 'c4-quot': 'rel-mul', 'c5-somme': 'rel-add', 'c6-mental': 'mental',
+    'fr-simp': 'fr-simp', 'fr-add': 'fr-add', 'fr-mul': { 2: 'fr-mul', 3: 'fr-div' }, 'fr-of': 'fr-de', 'fr-pb': 'fr-reste', 'fr-prio': 'fr-prio', 'fr-cmp': 'fr-cmp', 'fr-reste': 'fr-reste', 'f6-dec': { 1: 'frac-dec', 2: 'fr-quot' }, 'f6-egal': 'fr-egal', 'f6-part': 'fr-part', 'f4-div': 'fr-div', 'f5-un': 'fr-un', 'fr-dec6': 'fr-quot', 'fr-quot': 'fr-quot',
+    'pw-calc': 'puissance', 'pw-10': { 1: 'p10-dec', 2: 'p10' }, 'pw-sci': { 2: 'sci', 4: 'sci-calc' }, 'pw-ctx': 'sci-ctx', 'pw-prefix': 'prefixe', 'pw-cmp': 'sci-cmp', 'pw-quot': 'sci-calc', 'pw-dec': 'p10-dec', 'p4-neg': 'p-neg', 'p3-ctx': 'sci-ctx', 'p4-signe': 'puissance', 'p4-sci-cmp': 'sci-cmp',
+    'ar-div': 'divis', 'ar-prime': 'premier', 'ar-dec': 'facteurs', 'ar-pb': 'pgcd', 'ar-eucl': 'euclide', 'ar-crit': 'divis', 'ar-vf': [[/est un nombre premier/, 'premier'], 'vrai-faux'], 'ar-ndiv': 'diviseurs', 'ar5-mult': 'multiple', 'a3-pgcd': 'pgcd', 'a3-irr': 'fr-premiers', 'a5-ndiv': 'diviseurs',
+    'li-red': 'reduire', 'li-sub': 'remplacer', 'li-dev': { 1: 'dev-simple', 3: 'dev-double', 4: 'identites' }, 'li-fac': { 2: 'fac-simple', 4: 'fac-id' }, 'li-prog': 'programme', 'li-model': 'traduire', 'li-prod': 'prod-x', 'li-astuce': 'astuce-id', 'li-vf': 'li-vf', 'l5-test': 'tester', 'l3-fid': 'fac-id', 'l3-fcom': 'fac-com', 'l5-ecr': 'ecr-x', 'l4-red2': 'reduire',
+    'eq-1': 'eq-simple', 'eq-2': 'eq-deux', 'eq-3': 'eq-deuxcotes', 'eq-4': [[/x(²|<sup>2<\/sup>) =/, 'carre'], 'prod-nul'], 'eq-pb': [[/formule/i, 'comparer-tarifs'], 'eq-pb'], 'eq-test': 'tester', 'eq-frac': 'eq-frac', 'eq-model': 'eq-traduire', 'eq-dist': 'eq-deuxcotes', 'eq-nsol': 'nb-sol', 'e3-carre': 'carre', 'e3-prod': 'prod-nul', 'e4-perim': 'eq-pb', 'e4-age': 'eq-pb', 'e5-tete': 'eq-simple',
+    'pr-4e': 'propor', 'pr-pct-of': 'pct-de', 'pr-taux': 'pct-trouver', 'pr-evol': 'pct-evol', 'pr-coef': 'pct-coef', 'pr-init': 'pct-avant', 'pr-succ': 'pct-suite', 'pr-ratio': 'ratio', 'pr-tab': 'prop-tab', 'pr-recette': 'propor', 'pr-cmp': 'prix-unite', 'p6-pct': 'pct-de', 'p5-tab': 'prop-tab', 'pr6-unit': 'propor', 'pr4-part': 'pct-trouver', 'pr3-retour': 'pct-retour', 'pr4-qt': 'propor',
+    'fo-img': 'image', 'fo-ant': 'antecedent', 'fo-tab': 'fo-tab', 'fo-graph': 'fo-graph', 'fo-type': 'fo-type', 'fo-expr': { 3: 'fo-lin', 4: 'fo-aff' }, 'fo-ctx': 'fo-ctx', 'fo-coef': 'fo-coef', 'fo-cmp': 'comparer-tarifs', 'fo-trad': 'fo-trad', 'fo-pt': 'fo-pt', 'f3-pct': 'fo-pct', 'f3-var': 'fo-var', 'f3-carre': 'image', 'f3-2pts': 'fo-aff',
+    'st-moy': 'moyenne', 'st-med': 'mediane', 'st-etd': 'etendue', 'st-pond': 'moy-pond', 'st-need': 'moy-cherche', 'st-freq': 'frequence', 'st-circ': 'circulaire', 'st-bar': 'diagramme', 'st-ajout': 'moy-ajout', 'st-vf': 'moy-med', 's5-eff': [[/moyen/i, 'moy-pond'], 'eff-total'], 's3-med': 'med-eff', 's6-tab': 'tab-double', 's3-etd': 'etendue', 's4-cumul': 'cumul', 's5-total': 'pct-total', 's4-glob': 'moy-glob',
+    'pb-urne': 'proba', 'pb-de': 'proba-de', 'pb-contr': 'proba-contr', 'pb-2': [[/deux dés/, 'proba-des'], 'proba-2'], 'pb-qcm': 'proba-bornes', 'pb-mot': 'proba-mot', 'pb-inv': 'proba-inv', 'pb-freq': 'proba-freq', 'pb-equi': 'proba-equi', 'pr5-voc': 'proba-voc', 'p3-sans': 'proba-sans', 'p4-contr': 'proba-contr', 'p3-remise': { 3: 'proba-2', 4: 'proba-sans' }, 'p3-freq': 'proba-freq',
+    'ar-plane': [[/triangle/, 'aire-tri'], [/périmètre/, 'cercle'], [/disque/, 'aire-disque'], 'aire-rect'], 'ar-vol': [[/pyramide/, 'vol-pyr'], [/cylindre/, 'vol-cyl'], 'vol-pave'], 'ar-comp': [[/boule/, 'boule'], [/cône/, 'vol-pyr'], 'aire-comp'], 'ar-agr': 'agrandir', 'ar-prisme': [[/pyramide/, 'vol-pyr'], 'vol-prisme'], 'ar-inv': 'aire-inv', 'ar-litre': [[/boule/, 'boule'], 'vol-cyl'], 'ar-sph': [[/volume/, 'boule'], 'sphere'], 'a6-per': 'perimetre', 'a5-par': [[/triangle/, 'aire-tri'], 'aire-para'], 'a6-cercle': 'cercle', 'a6-rect': 'perim-inv', 'ar5-tri': 'aire-tri', 'ar3-cone': [[/boule/, 'boule'], 'vol-pyr'], 'a4-pyr': 'vol-pyr', 'a5-cyl': 'vol-cyl', 'a6-cube': 'vol-pave',
+    'cv-len': [[/[mk]m²|[cdh]m²|ha/, 'conv-aire'], [/m³/, 'conv-vol'], 'conv'], 'cv-dur': 'durees', 'cv-vit': { 2: 'vitesse', 4: 'ms' }, 'cv-hor': 'horaires', 'cv-ech': 'echelle', 'cv-cont': 'contenance', 'cv-debit': 'debit', 'cv-mv': 'masse-vol', 'cv-allure': 'vitesse', 'c6-dur': 'duree-add', 'c5-cmp': [[/m²/, 'conv-aire'], [/m³/, 'conv-vol'], 'conv'], 'c3-ener': 'energie', 'cv6-masse': 'conv', 'cv5-aire': 'conv-aire', 'c3-vmoy': 'vmoy', 'c5-vol': 'conv-vol',
+    'py-hyp': 'pythagore', 'py-arr': 'pythagore', 'py-rec': 'pyth-rec', 'py-ctx': 'pythagore', 'py-diag': 'pyth-diag', 'py-terr': 'pyth-chemin', 'py-iso': 'pyth-iso', 'py-cadre': 'pyth-rec', 'py-vf': 'hypotenuse', 'py-coord': 'pyth-repere', 'py-pave': 'pyth-pave', 'py4-perim': 'pyth-perim', 'py3-cone': 'cone-gen', 'py4-hyp': 'hypotenuse',
+    'th-calc': 'thales', 'th-pap': 'thales-pap', 'th-rec': 'thales-rec', 'th-ctx': 'ombre', 'th-seg': 'thales-seg', 'th-red': 'reduction', 'th-pap2': 'thales-pap', 'th-rec2': 'thales-rec', 'th-choix': 'thales', 'th-perim': 'reduction', 'th-ombre': 'ombre', 'th3-ordre': 'thales-rec',
+    'tr-form': 'cst', 'tr-side': 'trig-cote', 'tr-angle': 'trig-angle', 'tr-ctx': 'trig-pente', 'tr-choix': 'cst', 'tr-hyp': 'trig-cote', 'tr-haut': 'trig-hauteur', 'tr-val': 'cst', 't3-vf': 'trig-prop', 'tr-calc': 'trig-calc', 'tr-pente': 'trig-pente', 'tr3-iso': 'trig-iso',
+    'an-sum': [[/isocèle/, 'ang-iso'], 'ang-180'], 'an-tri': 'ineg-tri', 'an-par': 'ang-par', 'an-comp': 'ang-supp', 'an-rect': 'ang-180', 'an-poly': 'polygone', 'an-para': 'ang-para', 'a6-type': 'ang-nature', 'an-plat': 'ang-adj', 'an-iso': 'ang-iso', 'an-alt': 'ang-par', 'an5-constr': 'ineg-tri', 'an5-quad': 'ang-quad', 'an6-bis': 'bissectrice', 'an-nat': 'ang-nature',
+    'al-calc': 'algo-var', 'al-loop': { 1: 'algo-dist', 2: 'algo-poly' }, 'al-var': 'algo-boucle', 'al-cond': 'algo-si', 'al-xy': 'algo-xy', 'al-until': 'algo-jusqua', 'al-inv': 'algo-inv', 'al-reste': 'algo-reste', 'al6-fig': 'algo-poly', 'al-som': 'algo-boucle', 'a5-var': 'algo-var', 'a6-dist': 'algo-dist', 'a3-expr': 'algo-expr', 'a5-imbr': 'algo-imbr',
+    'tf-sym': { 1: 'sym', 2: 'sym-centre' }, 'tf-trans': 'translation', 'tf-homo': 'homothetie', 'tf-homo-k': 'homoth-k', 'tf-mil': 'milieu', 'tf-dist': 'pyth-repere', 'tf-prop': 'transfos', 'tf-rot': 'rotation', 'tf-pave': 'repere-pave', 't3-homo': 'homoth-rep', 't6-axes': 'axes-sym', 't5-symc': 'sym-centre'
+  };
+
+  /* ---------- Rappels des problèmes : une carte par question, dans l'ordre ---------- */
+  const RAPPELS_PB = {
+    'geo-pt': ['pythagore', 'trig-angle'], 'geo-th': ['thales', 'pyth-rec'], 'geo-r': ['pythagore', 'trig-angle'], 'geo-c': ['cone-gen', 'vol-pyr'], 'geo-ph': ['trig-hauteur', 'trig-cote'], 'geo-ag': ['vol-pyr', 'agrandir', 'agrandir'], 'geo-tr': ['pyth-rec', 'pythagore', 'aire-tri'], 'geo-cu': ['vol-cyl', 'conv-vol', 'debit'], 'geo-riv': ['thales', 'thales', 'pyth-rec'], 'geo-bal': ['boule', 'sphere', 'agrandir'], 'geo-toit': ['pythagore', 'trig-angle'], 'geo-bas': ['vol-pave', 'conv-vol', 'aire-comp'],
+    'pct-s': ['pct-evol', 'pct-evol', 'pct-suite'], 'pct-a': ['fo-ctx', 'propor', 'comparer-tarifs'], 'pct-e': ['pct-evol', 'pct-evol', 'pct-suite'], 'pct-t': ['pct-evol', 'pct-avant', 'pct-trouver'], 'pct-p': ['pct-evol', 'pct-evol', 'pct-suite'], 'pct-b': ['pct-de', 'pct-evol', 'pct-evol'], 'pct-o': ['offre', 'pct-taux', 'pct-evol'], 'pct-eau': ['propor', 'pct-taux', 'pct-evol'], 'pct-sal': ['pct-evol', 'pct-evol', 'pct-trouver'], 'pct-vot': ['pct-de', 'pct-de', 'pct-trouver'], 'pct-nrj': ['fo-ctx', 'pct-evol', 'pct-taux'], 'pct-sco': ['pct-evol', 'pct-evol', 'pct-suite'],
+    'stat-s': ['moyenne', 'mediane', 'etendue'], 'stat-t': ['eff-total', 'moy-pond', 'cumul'], 'stat-n': ['moy-pond', 'med-eff', 'cumul'], 'stat-c': ['moyenne', 'etendue', 'mediane', 'etendue'], 'stat-m': ['moyenne', 'mediane', 'etendue'], 'stat-f': ['frequence', 'circulaire', 'frequence'], 'stat-100': ['moyenne', 'mediane', 'cumul'], 'stat-fr': ['eff-total', 'moy-pond', 'med-eff'], 'stat-pas': ['moyenne', 'mediane', 'cumul'], 'stat-pt': ['eff-total', 'moy-pond', 'cumul'], 'stat-gl': ['moyenne', 'mediane', 'pct-trouver'], 'stat-cl': ['moyenne', 'moyenne', 'etendue', 'etendue'],
+    'fonc-t': ['image', 'image', 'eq-deuxcotes', 'comparer-tarifs'], 'fonc-p': ['programme', 'programme', 'programme', 'eq-deuxcotes'], 'fonc-x': ['fo-ctx', 'fo-ctx', 'fo-ctx', 'fo-type'], 'fonc-r': ['aire-rect', 'traduire', 'dev-simple', 'fo-type', 'eq-pb'], 'fonc-f': ['image', 'fo-type', 'comparer-tarifs', 'comparer-tarifs'], 'fonc-c': ['image', 'fo-type', 'proportionnel', 'carre'], 'fonc-cv': ['image', 'fo-type', 'antecedent', 'antecedent'], 'fonc-tp': ['image', 'proportionnel', 'antecedent', 'eq-deuxcotes'], 'fonc-pg': ['programme', 'programme', 'carre', 'fo-type'], 'fonc-tr': ['vitesse', 'image', 'vitesse', 'proportionnel'], 'fonc-vl': ['image', 'fo-type', 'comparer-tarifs', 'antecedent'], 'fonc-ca': ['image', 'image', 'proportionnel', 'aire-inv', 'eq-pb'],
+    'proba-u': ['proba', 'proba-contr', 'proba-inv'], 'proba-r': ['proba-de', 'proba-de', 'proba-2'], 'proba-d': ['proba-des', 'proba-des', 'proba-des'], 'proba-c': ['proba', 'proba', 'proba-contr'], 'proba-s': ['proba', 'proba-contr', 'proba-sans'], 'proba-t': ['proba', 'proba-contr', 'proba-inv'], 'proba-pd': ['proba', 'proba', 'proba'], 'proba-q': ['proba', 'proba-2', 'proba-2'], 'proba-mot': ['proba-mot', 'proba-mot', 'proba-bornes'], 'proba-aj': ['proba', 'proba-contr', 'proba-inv'], 'proba-tir': ['proba-2', 'proba-2', 'proba-contr'], 'proba-num': ['proba-de', 'proba-de', 'proba-de'],
+    /* Tâches ouvertes : la méthode, puis le point de cours principal */
+    'open-c': ['tache', 'aire-rect'], 'open-p': ['tache', 'aire-rect'], 'open-t': ['tache', 'propor'], 'open-pi': ['tache', 'conv-vol'], 'open-g': ['tache', 'propor'], 'open-gz': ['tache', 'aire-comp'], 'open-so': ['tache', 'propor'], 'open-cl': ['tache', 'perimetre'], 'open-aq': ['tache', 'contenance'], 'open-cf': ['tache', 'propor'], 'open-pz': ['tache', 'fr-de'], 'open-tv': ['tache', 'propor'], 'open-rd': ['tache', 'vitesse']
+  };
+
+  function resolve(r, L, html) {
+    if (!r || typeof r === 'string') return r || null;
+    if (Array.isArray(r)) { for (const x of r) if (typeof x === 'string') return x; else if (x[0].test(html)) return x[1]; return null; }
+    let k = null; for (const i of [1, 2, 3, 4]) { if (r[i]) k = r[i]; if (i === L) break; }
+    return k || Object.values(r)[0];
+  }
+  /* Carte d'une question d'entraînement (un modèle peut aussi porter lui-même un champ « rappel ») */
+  function cle(q) {
+    const g = B.byId[q.notion].gens.find(x => x.id === q.gen);
+    return resolve((g && g.rappel) || RAPPELS[q.gen], q.ref ? q.ref.L : q.lvl, q.html);
+  }
+  function clePb(ex, i) { const pt = ex.parts && ex.parts[i]; return (pt && pt.rappel) || (RAPPELS_PB[ex.id] || [])[i] || null; }
+
+  /* Réponse presque juste : le rappel porte sur ce qui manque */
+  function cleForme(q, g) {
+    if (/non reconnue/.test(g.t)) return 'saisie';
+    if (g.s !== 'part') return null;
+    if (/unité/.test(g.t)) return 'unites';
+    if (/Arrondi/.test(g.t)) return 'arrondir';
+    if (/approchée/.test(g.t)) return 'exacte';
+    return { irr: 'fr-simp', sci: 'sci', primes: 'facteurs', red: 'reduire', dev: 'reduire' }[q.form] || null;
+  }
+
+  /* ---------- Reconnaître l'erreur d'après la réponse ----------
+     Seulement quand aucune erreur fréquente du modèle n'a été reconnue.
+     Les phrases restent prudentes : on décrit ce qu'on voit. */
+  const close = (a, b) => M.close(a, b, 1e-9);
+  function poly(f) { // coefficients [x², x, nombre] si l'expression est de degré 2 au plus
+    const c = f(0), s = f(1), t = f(-1), a = (s + t) / 2 - c, b = (s - t) / 2;
+    return [3, -2.5].every(x => close(f(x), a * x * x + b * x + c)) ? [a, b, c] : null;
+  }
+  function devine(q, raw, unit) {
+    if (q.type === 'qcm') return '';
+    raw = String(raw ?? '').trim();
+    if (q.type === 'set') {
+      const vals = raw.split(/;|\bou\b|\bet\b/).map(s => M.val(s.replace(/^\s*x\s*=\s*/, ''))).filter(Number.isFinite);
+      const bon = vals.filter(v => q.set.some(w => close(v, w))).length;
+      if (bon && bon < vals.length) return 'Une de tes solutions est juste, mais pas l’autre. Reprends l’autre cas.';
+      if (vals.length && vals.every(v => v !== 0 && q.set.some(w => close(v, -w)))) return 'Tu as les bons nombres, mais pas les bons signes.';
+      return '';
+    }
+    let r = M.splitUnit(raw)[0]; if (q.strip !== false) r = r.replace(/^\s*([a-zA-Z]{1,2}|[a-zA-Z]\s*\(\s*x\s*\))\s*=\s*/, '');
+    if (!q.f) r = r.replace(/([0-9)])\s*[xX]\s*(?=[0-9(√])/g, '$1×');
+    let ast; try { ast = M.parse(r); } catch (e) { return ''; }
+    if (q.f) {
+      const A = poly(x => M.ev(ast, { x })), W = poly(q.f); if (!A || !W) return '';
+      const bad = [0, 1, 2].filter(i => !close(A[i], W[i])), nom = ['le terme en x²', 'le terme en x', 'le nombre seul (sans x)'];
+      if (bad.length > 1 && [0, 1, 2].every(i => close(A[i], -W[i]))) return 'Tu as les bons nombres, mais tous les signes sont inversés.';
+      if (bad.length !== 1) return '';
+      const i = bad[0], reste = [0, 1, 2].filter(j => j !== i && W[j]);
+      if (!reste.length) return '';
+      if (close(A[i], -W[i])) return `Presque ! Il y a seulement une erreur de signe : regarde ${nom[i]}.`;
+      return `Une partie de ta réponse est juste. L’erreur est dans un seul endroit : regarde ${nom[i]}.`;
+    }
+    let v = M.ev(ast, {}); const w = q.round != null ? M.roundTo(q.v, q.round) : q.v;
+    if (!Number.isFinite(v) || !Number.isFinite(w)) return '';
+    const U = M.UNITS; if (q.unit && unit && U[unit] && U[q.unit] && U[unit][0] === U[q.unit][0]) v = v * U[unit][1] / U[q.unit][1];
+    if (v && close(v, -w)) return 'Tu as le bon nombre, mais pas le bon signe. Vérifie s’il faut un + ou un −.';
+    if (q.notion === 'proba' && q.suffix !== '%' && w <= 1 && (v > 1 || v < 0)) return 'Une probabilité est toujours entre 0 et 1. Ta réponse n’est pas possible : regarde ce qui va en haut et en bas de la fraction.';
+    if (v < 0 && ['L', 'A', 'V', 'T'].includes((U[q.unit] || [])[0])) return 'Une longueur, une aire, un volume ou une durée ne peut pas être négatif.';
+    if (v && w) {
+      const k = Math.log10(Math.abs(v / w));
+      if (v * w > 0 && Math.abs(k) > 0.5 && Math.abs(k - Math.round(k)) < 1e-9) return 'Tu as les bons chiffres, mais ton nombre est ' + (k > 0 ? 'trop grand' : 'trop petit') + '. Vérifie la place de la virgule et le nombre de zéros.';
+      if (!Number.isInteger(w) && close(v * w, 1)) return 'Tu as écrit la fraction à l’envers : échange le nombre du haut et celui du bas.';
+      if (close(v, 2 * w)) return 'Ton résultat est deux fois trop grand. As-tu oublié de diviser par 2, ou compté quelque chose deux fois ?';
+      if (close(2 * v, w)) return 'Ton résultat est deux fois trop petit. As-tu divisé par 2 en trop, ou oublié de compter quelque chose deux fois ?';
+      if (Math.abs(w) >= 20 && Math.abs(v - w) <= Math.max(1, 0.02 * Math.abs(w))) return 'Tu es tout près du bon résultat ! Ta méthode est peut-être bonne : refais ton calcul pour trouver la petite erreur.';
+    }
+    return '';
+  }
+
+  /* Mots de maths difficiles : on les explique dès qu'ils apparaissent dans un message */
+  const MOTS = [
+    [/dénominateur/i, 'Dénominateur : le nombre du bas de la fraction.'], [/numérateur/i, 'Numérateur : le nombre du haut de la fraction.'],
+    [/distances? à zéro/i, 'Distance à zéro : le nombre sans son signe.'], [/opposé(?!s? à)/i, 'Opposé : le même nombre avec l’autre signe (3 et −3).'], [/\binverse\b(?! d’)/i, 'Inverse : 1 divisé par ce nombre (la fraction retournée).', /fraction|a⁻ⁿ|exposant/i],
+    [/facteur/i, 'Facteur : un nombre dans une multiplication.'], [/produit/i, 'Produit : le résultat d’une multiplication.'], [/quotient/i, 'Quotient : le résultat d’une division.'], [/membre/i, 'Membre : un côté du signe =.'],
+    [/coefficient/i, 'Coefficient : le nombre qui multiplie.'], [/exposant/i, 'Exposant : le petit nombre écrit en haut.'], [/effectif/i, 'Effectif : combien de fois on trouve cette valeur.'], [/rapport/i, 'Rapport : une longueur divisée par une autre.', /côté|triangle|AM|AD|hauteur/],
+    [/hypoténuse/i, 'Hypoténuse : le plus long côté, en face de l’angle droit.'], [/racine carrée/i, 'Racine carrée : le nombre qui, multiplié par lui-même, donne ce résultat (touche √).'],
+    [/adjacent/i, 'Côté adjacent : le côté qui touche l’angle, sans être l’hypoténuse.', /angle/], [/abscisse/i, 'Abscisse : la position à l’horizontale (x).'], [/ordonnée/i, 'Ordonnée : la position à la verticale (y).'],
+    [/antécédent/i, 'Antécédent : le nombre de départ.'], [/équiprobable/i, 'Équiprobable : qui a la même chance d’arriver.'], [/issue/i, 'Issue : un résultat possible.'], [/strictement/i, 'Strictement : l’égalité ne compte pas.'], [/tronquer/i, 'Tronquer : couper le nombre.']
+  ];
+  function mots(m) { const t = String(m).replace(/<[^>]+>/g, ' '); return MOTS.filter(([re, , si]) => re.test(t) && (!si || si.test(t))).slice(0, 2).map(x => x[1]); }
+
+  /* Explication d'une réponse : { m: ce qui n'a pas marché, carte, cle } ou null si tout est juste */
+  function explique(q, raw, unit, g) {
+    g = g || M.grade(q, raw, unit); if (g.s === 'ok') return null;
+    const k = cleForme(q, g) || cle(q), connue = g.s === 'part' || /non reconnue/.test(g.t) || (q.errs || []).some(e => e.m === g.m) || /sans lettre/.test(g.m || '');
+    let m = '';
+    if (g.s === 'vide') m = 'Tu n’as pas répondu. Ce n’est pas grave : lis le rappel, puis la correction.';
+    else if (connue) m = g.m;
+    else {
+      m = devine(q, raw, unit) || (q.hint && g.m === q.hint ? q.hint : '');
+      if (!m) { const h = (q.hints || [])[0]; m = 'Ce n’est pas la bonne réponse. ' + (h && !/^Exemple/.test(h) ? 'Pour repartir du bon pied : ' + h : 'Lis le rappel ci-dessous, puis reprends l’énoncé.'); }
+    }
+    return { m, mots: mots(m), cle: k, carte: C[k] || null };
+  }
+
+  G.EXPL = { CARTES: C, RAPPELS, RAPPELS_PB, cle, clePb, devine, explique, mots };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* =====================================================================
    Cap Brevet – interface
    Écrans : profil, accueil, entraînement par niveaux, série d'exercices,
    révision du jour, rédaction par blocs, examen blanc d'automatismes,
@@ -5624,7 +6053,7 @@ details.calc output{display:block;min-height:1.6em}
       let prev = null;
       for (let i = 0; i < 5; i++) { const q = BANK.draw(notion, L, NS(notion).seen, prev); prev = q.gen; list.push(q); }
     }
-    S.series = { mode, notion, L, list, i: 0, ans: '', unit: '', hints: 0, fb: null, show: false, res: [], start: Date.now(), qStart: Date.now(), xp0: p.xp, ups: [] };
+    S.series = { mode, notion, L, list, i: 0, ans: '', unit: '', hints: 0, fb: null, ex: null, miss: [], show: false, res: [], start: Date.now(), qStart: Date.now(), xp0: p.xp, ups: [] };
   }
 
   /* ---------- Composants ---------- */
@@ -5637,6 +6066,12 @@ details.calc output{display:block;min-height:1.6em}
   const LAB = { del: 'Effacer', frac: 'Fraction', pow: 'Puissance', left: 'Curseur à gauche', right: 'Curseur à droite', ou: 'ou' };
   const kbd = () => `<div class="kbd" role="group" aria-label="Clavier mathématique">${KEYS.map(([k, c, a]) => `<button type="button" class="${c || ''}" data-act="key" data-k="${a || k}" aria-label="${LAB[a] || k}">${a === 'frac' ? 'a/b' : a === 'pow' ? 'xⁿ' : k === '²' ? 'x²' : k}</button>`).join('')}</div>`;
   const fbBox = (g, extra = '') => { const mk = { ok: '✓', part: '≈', ko: '✗' }[g.s] || '•'; return `<div class="fb ${g.s}" role="status"><span class="mk" aria-hidden="true">${mk}</span><div class="body"><b>${g.t}</b>${g.m ? `<p>${g.m}</p>` : ''}${extra}</div></div>`; };
+  /* Comprendre son erreur : message simple, mots difficiles expliqués, puis rappel de cours */
+  const X = window.EXPL;
+  const motsBox = ms => ms && ms.length ? `<p class="mots">${ms.map(x => { const [a, ...b] = x.split(' : '); return `<span><b>${a}</b> : ${b.join(' : ')}</span>`; }).join('')}</p>` : '';
+  const carteBody = c => `<p>${c.r}</p><p class="ex"><b>Exemple.</b> ${c.x}</p><p class="pg"><b>Attention.</b> ${c.p}</p>`;
+  const rappelBox = k => { const c = X.CARTES[k]; return c ? `<section class="rappel" aria-label="Rappel de cours"><p class="eyebrow">Rappel de cours</p><h3>${c.t}</h3>${carteBody(c)}</section>` : ''; };
+  const rappelPli = k => { const c = X.CARTES[k]; return c ? `<details class="rappel"><summary>Relire le rappel : ${c.t}</summary>${carteBody(c)}</details>` : ''; };
   const clock = ms => { ms = Math.max(0, ms); const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60, pp = v => String(v).padStart(2, '0'); return h ? `${h}:${pp(m)}:${pp(x)}` : `${pp(m)}:${pp(x)}`; };
   const daysTo = () => Math.max(0, Math.ceil((BREVET - new Date()) / 864e5));
 
@@ -5758,6 +6193,7 @@ details.calc output{display:block;min-height:1.6em}
         <p>Tu gagnes <b class="num">${gain} points d'expérience</b>. Temps : ${clock(Date.now() - se.start)}.</p>
         ${se.ups.map(u => `<p class="notice"><b>${u.t === 'valid' ? 'Notion validée' : 'Niveau supérieur atteint'} !</b> ${BANK.byId[u.n].name} : ${u.t === 'valid' ? 'tu maîtrises la notion en conditions d’examen.' : 'tu passes au niveau ' + LVN[p.notions[u.n].L] + '.'}</p>`).join('')}
         ${st ? `<p class="muted">${no.name} : ${LVN[st.L]}, ${st.hist.filter(x => x.ok).length} bonnes réponses sur les ${st.hist.length} dernières.</p>` : ''}
+        ${se.miss.length ? `<h3>À retenir de tes erreurs</h3><div class="col" style="gap:8px">${se.miss.map(k => { const c = X.CARTES[k]; return `<details class="rappel"><summary>${c.t}</summary>${carteBody(c)}</details>`; }).join('')}</div>` : ''}
         <div class="row"><a class="btn primary" href="#serie" data-act="${se.mode === 'daily' ? 'daily' : 'series'}" data-l="${se.L || ''}">Encore une série</a><a class="btn" href="${se.mode === 'daily' ? '#accueil' : '#entrainer'}">Terminer</a></div></section></div>`;
     }
     const q = se.list[se.i]; const maxH = MAXH[q.lvl]; const done = !!se.fb && (se.fb.s !== 'ko' || se.show || se.retried);
@@ -5770,9 +6206,9 @@ details.calc output{display:block;min-height:1.6em}
         ${se.hints ? `<ol class="hints">${q.hints.slice(0, se.hints).map((h, k) => `<li><b>Indice ${k + 1}.</b> ${h}</li>`).join('')}</ol>` : ''}
         <details class="draft"><summary>Brouillon (jamais corrigé)</summary><textarea id="draft" aria-label="Brouillon" placeholder="Tes calculs au brouillon…"></textarea></details></section>
       <section class="card"><p class="eyebrow">Ta réponse</p>
-        ${answerBox(q, se.ans, se.unit, done, 'ex')}
+        ${answerBox(q, se.ans, se.unit, done || !!se.fb, 'ex')}
         ${se.empty ? '<p class="notice small" role="alert">Écris d’abord ta réponse, avec le clavier mathématique ou celui de ton appareil.</p>' : ''}
-        ${se.fb ? fbBox(se.fb, done ? `<div class="corr"><b>Correction.</b> ${q.corr}</div>` : '') : ''}
+        ${se.fb ? (se.ex ? fbBox({ ...se.fb, m: se.ex.m }, motsBox(se.ex.mots)) + rappelBox(se.ex.cle) + (done ? `<div class="corr"><b>Correction.</b> ${q.corr}</div>` : '') : fbBox(se.fb, `<div class="corr"><b>Correction.</b> ${q.corr}</div>`)) : se.retried && se.ex ? rappelPli(se.ex.cle) : ''}
         ${se.fb && se.fb.s !== 'ok' ? `<a class="btn block" href="#lecon" data-act="lecon" data-id="${q.notion}" data-c="${clsQ(q)}">Revoir la leçon</a>` : ''}
         <div class="row">
           ${!done && !se.fb && maxH ? `<button class="btn" data-act="hint" ${se.hints >= Math.min(maxH, q.hints.length) ? 'disabled' : ''}>Indice (${Math.min(maxH, q.hints.length) - se.hints} restant${Math.min(maxH, q.hints.length) - se.hints > 1 ? 's' : ''})</button>` : ''}<span class="spacer"></span>
@@ -5882,7 +6318,7 @@ details.calc output{display:block;min-height:1.6em}
     return `<div class="wrap">
     <div class="row"><div><p class="eyebrow">Rédaction structurée · Théorème de Pythagore</p><h1>Problème rédigé par blocs</h1></div><span class="spacer"></span>${lvChip(3)}</div>
     ${g ? `<section class="card pop"><div class="total"><span class="big num">${fmt(g.tot)}</span><span>/ 5 points</span><span class="spacer"></span><span class="small muted">Barème fixe, identique pour tous.</span></div>
-      <div class="legend"><span><b style="color:var(--ok)">✓ Juste</b></span><span><b style="color:var(--part)">↪ Erreur reportée</b> : juste avec ta valeur précédente</span><span><b style="color:var(--part)">≈ Incomplet</b></span><span><b style="color:var(--ko)">✗ Faux</b></span></div></section>` : `<p class="notice">Complète chaque bloc comme sur ta copie. La correction suit ta démarche : une erreur de calcul n'empêche pas de gagner les points suivants.</p>`}
+      <div class="legend"><span><b style="color:var(--ok)">✓ Juste</b></span><span><b style="color:var(--part)">↪ Erreur reportée</b> : juste avec ta valeur précédente</span><span><b style="color:var(--part)">≈ Incomplet</b></span><span><b style="color:var(--ko)">✗ Faux</b></span></div>${g.s1 < 3 ? rappelBox('pythagore') : ''}${g.s2 < 2 ? rappelBox('perimetre') : ''}</section>` : `<p class="notice">Complète chaque bloc comme sur ta copie. La correction suit ta démarche : une erreur de calcul n'empêche pas de gagner les points suivants.</p>`}
     <div class="ex-grid"><section class="card"><p class="eyebrow">Énoncé</p>
       <div class="enonce" style="font-size:1.05rem">ABC est un triangle rectangle en B tel que AB = ${a} cm et BC = ${b} cm.<br>1. Calculer la longueur AC, arrondie au dixième si nécessaire.<br>2. Calculer le périmètre du triangle ABC, arrondi au dixième.</div>
       ${figure(a, b)}<p class="small muted">Calculatrice autorisée.</p>${calculator()}
@@ -5991,14 +6427,14 @@ details.calc output{display:block;min-height:1.6em}
     const doms = {}; qs.forEach((q, i) => { doms[q.dom] = doms[q.dom] || [0, 0]; doms[q.dom][0] += e.items[i].pts; doms[q.dom][1] += 0.4; });
     return band('Automatismes · copie corrigée', 0, true) + `<div class="wrap">
       <section class="card"><p class="eyebrow">Copie du ${new Date(e.date).toLocaleDateString('fr-FR')} ${e.timeout ? '· rendue automatiquement à la fin du temps' : ''}</p><div class="total"><span class="big num">${fmt(e.score)}</span><span>/ 6 points</span><span class="spacer"></span><span class="small muted">Durée : ${clock(e.dur)}${e.tiers ? ' (tiers-temps)' : ''}</span></div>
-        <p class="muted">Les notions où tu t'es trompée sont ajoutées à ta révision du jour.</p></section>
+        <p class="muted">Les notions où il y a eu des erreurs sont ajoutées à ta révision du jour.</p></section>
       <section class="card"><h3>Bilan par domaine</h3>${Object.entries(doms).map(([d, [o, m]]) => `<div class="comp"><span>${BANK.DOMS[d]}</span><div class="bar"><span style="width:${o / m * 100}%"></span></div><span class="num small">${fmt(o)}/${fmt(m)}</span></div>`).join('')}</section>
       <section class="card"><h3>Correction détaillée</h3><div class="corrlist">
         ${qs.map((q, i) => { const it = e.items[i]; const lab = { ok: '✓ Juste', part: '≈ Partiellement juste', ko: '✗ Faux', vide: '— Sans réponse' }[it.s]; const col = { ok: 'var(--ok)', part: 'var(--part)', ko: 'var(--ko)', vide: 'var(--muted)' }[it.s];
           const shown = q.type === 'qcm' ? (it.ans !== '' ? q.choices[+it.ans] : '') : esc(it.ans) + (it.unit ? ' ' + esc(it.unit) : q.suffix && it.ans ? ' ' + q.suffix : '');
-          const g = M.grade(q, it.ans, it.unit);
+          const g = M.grade(q, it.ans, it.unit), xp = X.explique(q, it.ans, it.unit, g);
           return `<details class="citem ${it.s}"><summary><span class="num">${i + 1}.</span> <b style="color:${col}">${lab}</b> <span class="small muted num">${fmt(it.pts)} / 0,4</span> <span class="small muted">· ${BANK.byId[q.notion].name}</span></summary>
-            <div class="enonce small-enonce">${q.html}</div><p><b>Ta réponse :</b> ${shown || '<span class="muted">aucune</span>'}</p>${it.s !== 'ok' && g.m ? `<p class="small">${g.m}</p>` : ''}<div class="corr"><b>Correction.</b> ${q.corr}</div></details>`; }).join('')}
+            <div class="enonce small-enonce">${q.html}</div><p><b>Ta réponse :</b> ${shown || '<span class="muted">aucune</span>'}</p>${xp ? `<p>${xp.m}</p>${motsBox(xp.mots)}${rappelBox(xp.cle)}` : ''}<div class="corr"><b>Correction.</b> ${q.corr}</div></details>`; }).join('')}
       </div></section>
       <div class="row"><a class="btn primary" href="#progres">Voir mes progrès</a><a class="btn" href="#brevet">Retour aux examens blancs</a></div></div>`;
   }
@@ -6027,6 +6463,13 @@ details.calc output{display:block;min-height:1.6em}
   const pbInp = (bind, v, label, ro, ph = '') => `<input id="${bind.replace(/\|/g, '-')}" class="mathin" data-bind="${bind}" value="${esc(v ?? '')}" aria-label="${label}" placeholder="${ph}" autocomplete="off" ${ro ? 'readonly' : ''}>`;
   const pbStatus = (r, pts) => r ? `<span class="st ${r.s === 'vide' ? 'ko' : r.s}">${STL2[r.s] || r.s}</span><span class="small num"><b>${fmt(r.p)}</b> / ${fmt(pts)} pt</span>` : `<span class="small muted num">${fmt(pts)} pt</span>`;
   function pbBlock(title, r, pts, inner) { return `<div class="blk ${r ? (r.s === 'vide' ? 'ko' : r.s) : ''}"><div class="bh"><span class="eyebrow">${title}</span>${pbStatus(r, pts)}</div>${inner}${r && r.m && r.s !== 'ok' ? `<p class="msg">${r.m}</p>` : ''}</div>`; }
+  /* Rappel d'une question de problème : sur ce qui manque (unité, calcul non écrit), sinon sur la notion */
+  function rappelPb(ex, i, it) {
+    const juste = x => !x || x.s === 'ok' || x.s === 'rep';
+    if (juste(it.prop) && juste(it.pose) && it.res && it.res.s === 'part' && /s’exprime en/.test(it.res.m)) return 'unites';
+    if (juste(it.prop) && juste(it.res) && !juste(it.pose)) return 'poser';
+    return X.clePb(ex, i);
+  }
   function pbBody(ex, i, A, g, ro) {
     A = A || {};
     if (ex.type === 'open') {
@@ -6042,14 +6485,14 @@ details.calc output{display:block;min-height:1.6em}
         ${ro ? '' : `<button class="btn" data-act="pbAddStep">+ Ajouter une étape</button>`}
         ${pbBlock('Réponse à la question', g ? { s: g.final.s, p: g.final.s === 'ok' ? ex.pts : 0, m: g.final.m } : null, ex.pts, `<div class="line"><span>Réponse :</span>${pbInp(`pbf|${i}`, A.final, 'Réponse finale', ro)}<span class="suffix">${ex.qty.find(x => x.key === ex.final).suffix || ''}</span></div>`)}</div>`;
     }
-    return ex.parts.map(pt => { const a = A[pt.id] || {}, r = g && g.parts.find(x => x.id === pt.id), it = r ? r.it : {};
+    return ex.parts.map((pt, k0) => { const a = A[pt.id] || {}, r = g && g.parts.find(x => x.id === pt.id), it = r ? r.it : {};
       return `<div class="stepbox"><h3>${pt.q} ${r ? `<span class="spacer"></span><span class="num">${fmt(r.score)} / ${fmt(r.max)}</span>` : ''}</h3><div class="blocks">
         ${pt.prop ? pbBlock('Propriété utilisée', it.prop, pt.pts.prop, `<div class="line">${pbSel(`pb|${i}|${pt.id}|prop`, pt.prop.choices, a.prop, 'Propriété', ro)}</div>`) : ''}
         ${pt.pose ? pbBlock('Calcul posé', it.pose, pt.pts.pose, `<div class="line"><span>${pt.pose.lead}</span>${pbInp(`pb|${i}|${pt.id}|pose`, a.pose, 'Calcul posé', ro)}</div>`) : ''}
         ${pbBlock(pt.res.type === 'qcm' ? 'Conclusion' : 'Résultat', it.res, pt.pts.res, pt.res.type === 'qcm'
           ? `<div class="choices">${pt.res.choices.map((ch, k) => `<button type="button" class="choice" role="radio" aria-checked="${String(a.res) === String(k)}" data-act="pbChoose" data-ex="${i}" data-part="${pt.id}" data-i="${k}" ${ro ? 'disabled' : ''}><span class="dot" aria-hidden="true"></span><span>${ch}</span></button>`).join('')}</div>`
           : `<div class="line"><span>${pt.res.lead}</span>${pbInp(`pb|${i}|${pt.id}|res`, a.res, 'Résultat', ro)}${pt.res.units ? `<select id="pb-${i}-${pt.id}-unit" data-bind="pb|${i}|${pt.id}|unit" aria-label="Unité" ${ro ? 'disabled' : ''}><option value="">unité</option>${pt.res.units.map(u => `<option ${a.unit === u ? 'selected' : ''}>${u}</option>`).join('')}</select>` : pt.res.suffix ? `<span class="suffix">${pt.res.suffix}</span>` : ''}</div>`)}
-        ${g ? `<div class="corr"><b>Correction.</b> ${pt.corr}</div>` : ''}</div></div>`; }).join('');
+        ${r && r.score < r.max ? rappelBox(rappelPb(ex, k0, r.it)) : ''}${g ? `<div class="corr"><b>Correction.</b> ${pt.corr}</div>` : ''}</div></div>`; }).join('');
   }
   function scrExamPb() {
     const p = P(), c = p.cur; if (!c || c.type !== 'pb') { location.hash = 'brevet'; return ''; }
@@ -6075,7 +6518,7 @@ details.calc output{display:block;min-height:1.6em}
       <section class="card"><h3>Bilan par exercice</h3>${exs.map((ex, k) => `<div class="comp"><span>Ex. ${k + 1}</span><div class="bar"><span style="width:${e.items[k].score / ex.pts * 100}%"></span></div><span class="num small">${fmt(e.items[k].score)}/${fmt(ex.pts)}</span></div>`).join('')}</section>
       ${exs.map((ex, k) => { const g = window.PB.gradeEx(ex, e.items[k].ans);
         return `<details class="citem card ${g.score >= ex.pts ? 'ok' : g.score > 0 ? 'part' : 'ko'}" ${k === 0 ? 'open' : ''}><summary><b>Exercice ${k + 1} · ${ex.title}</b> <span class="num small muted">${fmt(g.score)} / ${fmt(ex.pts)}</span></summary>
-          <div class="ex-grid"><div class="col"><div class="enonce small-enonce">${ex.intro}</div>${ex.type === 'open' ? `<div class="model"><p class="eyebrow">Démarche modèle</p><p>${ex.model}</p></div>` : ''}</div><div class="col">${pbBody(ex, k, e.items[k].ans, g, true)}</div></div></details>`; }).join('')}
+          <div class="ex-grid"><div class="col"><div class="enonce small-enonce">${ex.intro}</div>${ex.type === 'open' ? `<div class="model"><p class="eyebrow">Démarche modèle</p><p>${ex.model}</p></div>${g.score < ex.pts ? rappelBox(X.clePb(ex, 0)) + rappelBox(X.clePb(ex, 1)) : ''}` : ''}</div><div class="col">${pbBody(ex, k, e.items[k].ans, g, true)}</div></div></details>`; }).join('')}
       <div class="row"><a class="btn primary" href="#progres">Voir mes progrès</a><a class="btn" href="#brevet">Retour aux examens blancs</a></div></div>`;
   }
   function copyFull(e) {
@@ -6232,11 +6675,11 @@ details.calc output{display:block;min-height:1.6em}
       case 'lecon': S.lecon = { id: b.dataset.id, cls: b.dataset.c || null, retour: route() }; S.notion = b.dataset.id; S.pickL = null; (p.lecons ||= {})[b.dataset.id] = Date.now(); save(); break;
       case 'choose': { const k = b.dataset.bind, v = b.dataset.i; if (k === 'ex') S.series.ans = v; else { const c = p.cur; c.ans[c.i] = v; save(); } render(true); break; }
       case 'check': { const se = S.series, q = se.list[se.i]; const g = M.grade(q, se.ans, se.unit); if (g.s === 'vide') { se.empty = true; render(true); se.empty = false; break; }
-        se.fb = g; se.first = g.s; const up = record(q, g, se.hints); if (up) se.ups.push({ t: up, n: q.notion }); render(true); break; }
+        se.fb = g; se.ex = X.explique(q, se.ans, se.unit, g); if (!se.first) se.first = g.s; if (se.ex && se.ex.carte && !/saisie/.test(se.ex.cle) && !se.miss.includes(se.ex.cle)) se.miss.push(se.ex.cle); const up = record(q, g, se.hints, !se.retried); if (up) se.ups.push({ t: up, n: q.notion }); render(true); if (se.ex) view.querySelector('.fb')?.scrollIntoView({ block: 'center' }); break; }
       case 'retry': { const se = S.series; se.fb = null; se.retried = true; se.ans = ''; se.unit = ''; render(true); break; }
       case 'hint': S.series.hints++; render(true); break;
       case 'show': S.series.show = true; render(true); break;
-      case 'next': { const se = S.series; se.res.push(se.first === 'ok' ? 'ok' : 'ko'); Object.assign(se, { i: se.i + 1, ans: '', unit: '', hints: 0, fb: null, show: false, retried: false, first: null, qStart: Date.now() }); render(); break; }
+      case 'next': { const se = S.series; se.res.push(se.first === 'ok' ? 'ok' : 'ko'); Object.assign(se, { i: se.i + 1, ans: '', unit: '', hints: 0, fb: null, ex: null, show: false, retried: false, first: null, qStart: Date.now() }); render(); break; }
       case 'redNew': newRed(); if (route() === 'redaction') render(); break;
       case 'redGrade': S.red.g = gradeRed(S.red); render(true); break;
       case 'model': S.showModel = !S.showModel; render(true); break;

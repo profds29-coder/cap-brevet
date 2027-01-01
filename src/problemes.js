@@ -252,6 +252,8 @@
           const sv = rs.exp({ ...T, ...Sv });
           if (Number.isFinite(sv) && !close(sv, tv, 1e-9)) { const g2 = G.M.grade(qFrom(rs, sv, P), A.res || '', A.unit || ''); if (g2.s === 'ok') g = { s: 'rep', pts: P, t: 'Erreur reportée', m: 'Juste avec ta valeur de la question précédente.' }; else if (g2.s === 'part' && g.s === 'ko') g = { ...g2, m: g2.m }; }
         }
+        // Erreur courante reconnue (signe, virgule, fraction à l'envers…) : on le dit avec des mots simples
+        if (g.s === 'ko' && /^Relis la consigne/.test(g.m) && G.EXPL) g = { ...g, m: G.EXPL.devine({ ...qFrom(rs, tv, P), notion: /^Proba/.test(ex.title) ? 'proba' : '' }, A.res || '', A.unit || '') || 'Ce n’est pas le bon résultat. Lis le rappel, puis la correction.' };
         it.res = { s: g.s, p: g.pts, m: g.s === 'ok' ? '' : g.m || g.t };
         if (!rs.f) { T[pt.id] = tv; const nv = numOf(A.res); if (Number.isFinite(nv) && !(A.unit && rs.unit && A.unit !== rs.unit)) Sv[pt.id] = nv; }
       }
